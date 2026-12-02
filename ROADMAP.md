@@ -54,7 +54,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 48. Obliczaj kroczącą bazę liczby błędów; przetestuj okno bez przyszłych danych.
 - [x] 49. Wykrywaj skoki liczby błędów względem bazy; przetestuj próg i stały szereg.
 - [x] 50. Wykrywaj wzrost p95 czasu odpowiedzi endpointu; przetestuj minimalną liczbę obserwacji.
-- [ ] 51. Dodaj CLI anomalies prezentujące wykryte przedziały; przetestuj stabilny i anomalny przebieg.
+- [x] 51. Dodaj CLI anomalies prezentujące wykryte przedziały; przetestuj stabilny i anomalny przebieg.
 - [ ] 52. Dołącz anomalie do raportów Markdown i HTML; przetestuj raport bez anomalii.
 - [ ] 53. Porównuj statystyki dwóch przedziałów czasu; przetestuj zmiany bezwzględne i procentowe.
 - [ ] 54. Dodaj CLI compare dla regresji endpointów; przetestuj nowe i zanikające endpointy.

@@ -1,5 +1,6 @@
 """Command-line entry point for LogLens."""
 
+from datetime import timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Annotated
@@ -118,6 +119,59 @@ def stats(
         typer.echo(f"{path}\t{count}\t{error_rate:.2%}\t{percentiles}")
     if not endpoints:
         typer.echo("No data.")
+
+
+@app.command()
+def anomalies(
+    database: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True),
+    ],
+) -> None:
+    """Show minute-long spikes using a baseline of up to five preceding minutes."""
+    import duckdb
+
+    from loglens.database import detect_error_spikes, detect_response_time_spikes
+
+    bucket_size = timedelta(minutes=1)
+    window_size = 5
+    try:
+        with duckdb.connect(str(database), read_only=True) as connection:
+            errors = detect_error_spikes(
+                connection, window_size=window_size, bucket_size=bucket_size
+            )
+            response_times = detect_response_time_spikes(
+                connection, window_size=window_size, bucket_size=bucket_size
+            )
+    except (OSError, duckdb.Error) as error:
+        typer.echo(f"Cannot read anomalies: {error}", err=True)
+        raise typer.Exit(code=1) from error
+
+    if not errors and not response_times:
+        typer.echo("No anomalies.")
+        return
+
+    if errors:
+        typer.echo("Error count spikes\nStart (UTC)\tEnd (UTC)\tErrors\tBaseline")
+        for start, count, baseline in errors:
+            end = start + bucket_size
+            typer.echo(
+                f"{start.isoformat()}\t{end.isoformat()}\t{count}\t{baseline:.2f}"
+            )
+
+    if response_times:
+        if errors:
+            typer.echo()
+        typer.echo(
+            "Response time spikes\n"
+            "Start (UTC)\tEnd (UTC)\tEndpoint\tp95 (ms)\tBaseline (ms)"
+        )
+        for start, endpoint, p95, baseline in response_times:
+            end = start + bucket_size
+            typer.echo(
+                f"{start.isoformat()}\t{end.isoformat()}\t{endpoint}\t"
+                f"{p95:.2f}\t{baseline:.2f}"
+            )
 
 
 @app.command()
