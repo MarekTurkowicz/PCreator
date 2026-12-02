@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from html import escape
 from io import StringIO
 from typing import TYPE_CHECKING
@@ -16,6 +16,8 @@ if TYPE_CHECKING:
     import duckdb
 
 _MARKDOWN_CELL_ESCAPES = str.maketrans({char: f"\\{char}" for char in "\\|`<>&[]*_~"})
+_ANOMALY_BUCKET_SIZE = timedelta(minutes=1)
+_ANOMALY_WINDOW_SIZE = 5
 
 
 @dataclass(frozen=True)
@@ -39,6 +41,8 @@ class Report:
     endpoints: tuple[EndpointStats, ...]
     errors_by_time: tuple[tuple[datetime, int], ...]
     exception_groups: tuple[ExceptionGroupSummary, ...]
+    error_spikes: tuple[tuple[datetime, int, float], ...] = ()
+    response_time_spikes: tuple[tuple[datetime, str, float, float], ...] = ()
 
 
 def build_report(
@@ -78,6 +82,8 @@ def _summarize(
         count_errors_by_time,
         count_events_by_level,
         count_requests_by_endpoint,
+        detect_error_spikes,
+        detect_response_time_spikes,
         response_time_percentiles_by_endpoint,
     )
 
@@ -98,7 +104,49 @@ def _summarize(
         endpoints=endpoints,
         errors_by_time=tuple(count_errors_by_time(connection, fill_gaps=True)),
         exception_groups=exception_groups,
+        error_spikes=tuple(
+            detect_error_spikes(
+                connection,
+                window_size=_ANOMALY_WINDOW_SIZE,
+                bucket_size=_ANOMALY_BUCKET_SIZE,
+            )
+        ),
+        response_time_spikes=tuple(
+            detect_response_time_spikes(
+                connection,
+                window_size=_ANOMALY_WINDOW_SIZE,
+                bucket_size=_ANOMALY_BUCKET_SIZE,
+            )
+        ),
     )
+
+
+def _anomaly_interval(start: datetime) -> tuple[str, str]:
+    return start.isoformat(), (start + _ANOMALY_BUCKET_SIZE).isoformat()
+
+
+def _anomaly_tables(
+    report: Report,
+) -> Iterable[tuple[str, tuple[str, ...], Iterable[tuple[str, ...]]]]:
+    interval_headers = ("Start (UTC)", "End (UTC)")
+    if report.error_spikes:
+        yield (
+            "Error count spikes",
+            (*interval_headers, "Errors", "Baseline"),
+            (
+                (*_anomaly_interval(start), str(count), f"{baseline:.2f}")
+                for start, count, baseline in report.error_spikes
+            ),
+        )
+    if report.response_time_spikes:
+        yield (
+            "Response time spikes",
+            (*interval_headers, "Endpoint", "p95 (ms)", "Baseline (ms)"),
+            (
+                (*_anomaly_interval(start), path, f"{p95:.2f}", f"{baseline:.2f}")
+                for start, path, p95, baseline in report.response_time_spikes
+            ),
+        )
 
 
 def _escape_markdown_cell(value: str) -> str:
@@ -106,7 +154,7 @@ def _escape_markdown_cell(value: str) -> str:
 
 
 def render_markdown(report: Report) -> str:
-    """Render the event summary and endpoint metrics as Markdown tables."""
+    """Render the event summary, endpoint metrics, and anomalies as Markdown."""
     lines = ["# LogLens report", "", "## Summary", ""]
     lines.extend([f"Total events: {report.total_events}", ""])
     if report.level_counts:
@@ -136,6 +184,22 @@ def render_markdown(report: Report) -> str:
             )
     else:
         lines.append("No endpoint data.")
+
+    lines.extend(["", "## Anomalies"])
+    if not report.error_spikes and not report.response_time_spikes:
+        lines.extend(["", "No anomalies."])
+    for title, headers, rows in _anomaly_tables(report):
+        lines.extend([
+            "",
+            f"### {title}",
+            "",
+            "| " + " | ".join(headers) + " |",
+            "| " + " | ".join("---" for _ in headers) + " |",
+        ])
+        lines.extend(
+            "| " + " | ".join(_escape_markdown_cell(value) for value in row) + " |"
+            for row in rows
+        )
 
     return "\n".join(lines) + "\n"
 
@@ -172,7 +236,7 @@ def _html_table(headers: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> li
 
 
 def render_html(report: Report) -> str:
-    """Render the event summary and endpoint metrics as a standalone HTML document."""
+    """Render the event summary, endpoint metrics, and anomalies as standalone HTML."""
     lines = [
         "<!doctype html>",
         '<html lang="en">',
@@ -211,6 +275,13 @@ def render_html(report: Report) -> str:
         lines.extend(_html_table(headers, endpoint_rows))
     else:
         lines.append("<p>No endpoint data.</p>")
+
+    lines.append("<h2>Anomalies</h2>")
+    if not report.error_spikes and not report.response_time_spikes:
+        lines.append("<p>No anomalies.</p>")
+    for title, headers, rows in _anomaly_tables(report):
+        lines.append(f"<h3>{escape(title)}</h3>")
+        lines.extend(_html_table(headers, rows))
 
     lines.extend(["</body>", "</html>"])
     return "\n".join(lines) + "\n"
