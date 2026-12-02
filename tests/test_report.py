@@ -103,6 +103,71 @@ def test_build_report_with_relative_lower_bound(report_data):
     assert relative == build_report(connection, start=start, end=end)
 
 
+def test_build_report_detects_anomalies_within_the_selected_range():
+    duckdb = pytest.importorskip("duckdb")
+    from loglens.database import create_schema, insert_events
+
+    start = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    spike = start + timedelta(minutes=1)
+    with duckdb.connect() as connection:
+        create_schema(connection)
+        insert_events(
+            connection,
+            [
+                LogEvent(
+                    stamp,
+                    "Error" if index < errors else "Information",
+                    properties={"RequestPath": "/api", "Elapsed": elapsed},
+                )
+                for stamp, errors, elapsed in ((start, 1, 10), (spike, 3, 30))
+                for index in range(5)
+            ],
+        )
+
+        report = build_report(connection)
+        scoped = build_report(connection, start=spike)
+
+    assert report.error_spikes == ((spike, 3, 1.0),)
+    assert report.response_time_spikes == ((spike, "/api", 30.0, 10.0),)
+    assert not scoped.error_spikes
+    assert not scoped.response_time_spikes
+
+
+def test_render_anomalies_displays_intervals_and_escapes_the_endpoint():
+    start = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    path = "/api|<script>"
+    report = Report(
+        total_events=0,
+        level_counts=(),
+        endpoints=(),
+        errors_by_time=(),
+        exception_groups=(),
+        error_spikes=((start, 3, 1.0),),
+        response_time_spikes=((start, path, 30.0, 10.0),),
+    )
+    start_text = start.isoformat()
+    end_text = (start + timedelta(minutes=1)).isoformat()
+
+    markdown = render_markdown(report)
+    html = render_html(report)
+
+    assert "## Anomalies\n" in markdown
+    assert "<h2>Anomalies</h2>" in html
+    for title in ("Error count spikes", "Response time spikes"):
+        assert f"### {title}\n" in markdown
+        assert f"<h3>{title}</h3>" in html
+    assert f"| {start_text} | {end_text} | 3 | 1.00 |" in markdown
+    assert (
+        f"| {start_text} | {end_text} | " r"/api\|\<script\> | 30.00 | 10.00 |"
+    ) in markdown
+    interval_cells = f"<td>{start_text}</td><td>{end_text}</td>"
+    assert f"<tr>{interval_cells}<td>3</td><td>1.00</td></tr>" in html
+    assert (
+        f"<tr>{interval_cells}<td>/api|&lt;script&gt;</td>"
+        "<td>30.00</td><td>10.00</td></tr>"
+    ) in html
+
+
 def test_render_markdown_formats_summary_and_endpoint_tables():
     report = Report(
         total_events=4,
@@ -129,7 +194,9 @@ def test_render_markdown_formats_summary_and_endpoint_tables():
         "| Endpoint | Requests | Error rate | p50 (ms) | p95 (ms) | p99 (ms) |\n"
         "| --- | ---: | ---: | ---: | ---: | ---: |\n"
         "| /api | 2 | 50.00% | 10.00 | 10.00 | 10.00 |\n"
-        "| /missing-duration | 1 | 0.00% | - | - | - |\n"
+        "| /missing-duration | 1 | 0.00% | - | - | - |\n\n"
+        "## Anomalies\n\n"
+        "No anomalies.\n"
     )
 
 
@@ -137,17 +204,18 @@ def test_render_markdown_escapes_endpoint_cells():
     path = "/zażółć\\|`a`\r\n<script>&copy;[b](c)*_~"
     report = Report(1, (), (EndpointStats(path, 1, 0, 0, None, None),), (), ())
 
-    assert render_markdown(report).splitlines()[-1] == (
+    assert (
         r"| /zażółć\\\|\`a\` \<script\>\&copy;\[b\](c)\*\_\~"
         " | 1 | 0.00% | 0.00 | - | - |"
-    )
+    ) in render_markdown(report).splitlines()
 
 
 def test_render_markdown_describes_empty_data():
     markdown = render_markdown(Report(0, (), (), (), ()))
 
     assert "Total events: 0\n\nNo events.\n" in markdown
-    assert markdown.endswith("## Endpoints\n\nNo endpoint data.\n")
+    assert "## Endpoints\n\nNo endpoint data.\n" in markdown
+    assert markdown.endswith("## Anomalies\n\nNo anomalies.\n")
 
 
 def test_render_csv_exports_endpoint_metrics_and_quotes_paths():
@@ -211,4 +279,5 @@ def test_render_html_describes_empty_data():
     assert "<p>Total events: 0</p>" in html
     assert "<p>No events.</p>" in html
     assert "<p>No endpoint data.</p>" in html
+    assert "<h2>Anomalies</h2>\n<p>No anomalies.</p>" in html
     assert "<table>" not in html
