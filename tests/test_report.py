@@ -9,8 +9,10 @@ import pytest
 from loglens.models import LogEvent
 from loglens.report import (
     EndpointStats,
+    MetricChange,
     Report,
     build_report,
+    compare_periods,
     render_csv,
     render_html,
     render_markdown,
@@ -93,6 +95,72 @@ def test_build_report_for_empty_range(report_data):
     assert report.endpoints == ()
     assert report.errors_by_time == ()
     assert report.exception_groups == ()
+
+
+@pytest.mark.parametrize(
+    ("baseline", "current", "absolute_change", "percent_change"),
+    [(10, 5, -5, -50), (4, 10, 6, 150), (0, 5, 5, None), (5, None, None, None)],
+)
+def test_metric_change(baseline, current, absolute_change, percent_change):
+    change = MetricChange(baseline, current)
+
+    assert change.absolute_change == absolute_change
+    assert change.percent_change == percent_change
+
+
+def test_compare_periods_calculates_signed_absolute_and_percentage_changes(report_data):
+    connection, start, end = report_data
+    baseline = start - timedelta(microseconds=1)
+
+    comparison = compare_periods(
+        connection,
+        baseline_start=baseline,
+        baseline_end=baseline,
+        current_start=start,
+        current_end=end,
+    )
+
+    assert comparison.total_events.absolute_change == 3
+    assert comparison.total_events.percent_change == 300
+    levels = dict(comparison.level_counts)
+    assert levels["Error"].percent_change == 0
+    assert levels["Warning"].absolute_change == 1
+    assert levels["Warning"].percent_change is None
+    api, missing_duration = comparison.endpoints
+    assert api.path == "/api"
+    assert api.request_count.absolute_change == 1
+    assert api.request_count.percent_change == 100
+    assert api.error_rate.absolute_change == -0.5
+    assert api.error_rate.percent_change == -50
+    for latency in (api.p50_ms, api.p95_ms, api.p99_ms):
+        assert latency.baseline == 1000
+        assert latency.current == 10
+        assert latency.absolute_change == -990
+        assert latency.percent_change == -99
+    assert missing_duration.path == "/missing-duration"
+    assert missing_duration.request_count.absolute_change == 1
+    assert missing_duration.request_count.percent_change is None
+    assert missing_duration.error_rate.absolute_change is None
+    assert missing_duration.p95_ms.absolute_change is None
+    assert missing_duration.p95_ms.percent_change is None
+
+
+def test_compare_periods_with_empty_current_range(report_data):
+    connection, start, end = report_data
+    empty = end + timedelta(days=1)
+
+    comparison = compare_periods(
+        connection,
+        baseline_start=start,
+        baseline_end=end,
+        current_start=empty,
+        current_end=empty,
+    )
+
+    assert comparison.total_events.current == 0
+    assert comparison.total_events.percent_change == -100
+    assert comparison.endpoints[0].request_count.percent_change == -100
+    assert comparison.endpoints[0].p95_ms.absolute_change is None
 
 
 def test_build_report_with_relative_lower_bound(report_data):

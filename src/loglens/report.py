@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import csv
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html import escape
@@ -11,6 +12,7 @@ from io import StringIO
 from typing import TYPE_CHECKING
 
 from loglens.exceptions import ExceptionGroupSummary, rank_exception_groups
+from loglens.models import LogEvent
 
 if TYPE_CHECKING:
     import duckdb
@@ -45,6 +47,104 @@ class Report:
     response_time_spikes: tuple[tuple[datetime, str, float, float], ...] = ()
 
 
+@dataclass(frozen=True)
+class MetricChange:
+    """Compare baseline and current values in the metric's original units."""
+
+    baseline: int | float | None
+    current: int | float | None
+
+    @property
+    def absolute_change(self) -> int | float | None:
+        """Return the signed difference, or None if either value is missing."""
+        if self.baseline is None or self.current is None:
+            return None
+        return self.current - self.baseline
+
+    @property
+    def percent_change(self) -> float | None:
+        """Return the change in percent when a nonzero baseline is available."""
+        difference = self.absolute_change
+        if not self.baseline or difference is None:
+            return None
+        return difference / self.baseline * 100
+
+
+@dataclass(frozen=True)
+class EndpointComparison:
+    path: str
+    request_count: MetricChange
+    error_rate: MetricChange
+    p50_ms: MetricChange
+    p95_ms: MetricChange
+    p99_ms: MetricChange
+
+
+@dataclass(frozen=True)
+class PeriodComparison:
+    total_events: MetricChange
+    level_counts: tuple[tuple[str, MetricChange], ...]
+    endpoints: tuple[EndpointComparison, ...]
+
+
+def compare_periods(
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    baseline_start: datetime,
+    baseline_end: datetime,
+    current_start: datetime,
+    current_end: datetime,
+) -> PeriodComparison:
+    """Compare two inclusive ranges using the time semantics of filter_events.
+
+    Include levels and endpoints present in either range, sorted by name.
+    Use zero for absent counts and None for unavailable error rates and latencies.
+    """
+    baseline_levels, baseline_endpoints = _summarize_period(
+        connection, baseline_start, baseline_end
+    )
+    current_levels, current_endpoints = _summarize_period(
+        connection, current_start, current_end
+    )
+
+    endpoints = []
+    for path in sorted(baseline_endpoints.keys() | current_endpoints.keys()):
+        missing = EndpointStats(path, 0, 0.0, None, None, None)
+        baseline = baseline_endpoints.get(path, missing)
+        current = current_endpoints.get(path, missing)
+        endpoints.append(
+            EndpointComparison(
+                path=path,
+                request_count=MetricChange(
+                    baseline.request_count, current.request_count
+                ),
+                error_rate=MetricChange(
+                    baseline.error_rate if baseline.request_count else None,
+                    current.error_rate if current.request_count else None,
+                ),
+                p50_ms=MetricChange(baseline.p50_ms, current.p50_ms),
+                p95_ms=MetricChange(baseline.p95_ms, current.p95_ms),
+                p99_ms=MetricChange(baseline.p99_ms, current.p99_ms),
+            )
+        )
+
+    return PeriodComparison(
+        total_events=MetricChange(
+            sum(baseline_levels.values()), sum(current_levels.values())
+        ),
+        level_counts=tuple(
+            (
+                level,
+                MetricChange(
+                    baseline_levels.get(level, 0), current_levels.get(level, 0)
+                ),
+            )
+            for level in sorted(baseline_levels.keys() | current_levels.keys())
+        ),
+        endpoints=tuple(endpoints),
+    )
+
+
 def build_report(
     connection: duckdb.DuckDBPyConnection,
     *,
@@ -59,19 +159,59 @@ def build_report(
     A bounded selection is copied to a private in-memory database so all
     aggregates use the same events.
     """
-    import duckdb
-
-    from loglens.database import create_schema, filter_events, insert_events
+    from loglens.database import filter_events
 
     events = filter_events(connection, start=start, end=end, since=since, clock=clock)
     exception_groups = tuple(rank_exception_groups(events))
     if start is None and end is None and since is None:
         return _summarize(connection, exception_groups)
 
+    with _scoped_database(events) as scoped:
+        return _summarize(scoped, exception_groups)
+
+
+@contextmanager
+def _scoped_database(events: Iterable[LogEvent]) -> Iterator[duckdb.DuckDBPyConnection]:
+    import duckdb
+
+    from loglens.database import create_schema, insert_events
+
     with duckdb.connect() as scoped:
         create_schema(scoped)
         insert_events(scoped, events)
-        return _summarize(scoped, exception_groups)
+        yield scoped
+
+
+def _summarize_endpoints(
+    connection: duckdb.DuckDBPyConnection,
+) -> tuple[EndpointStats, ...]:
+    from loglens.database import (
+        count_requests_by_endpoint,
+        response_time_percentiles_by_endpoint,
+    )
+
+    durations = {
+        path: (p50, p95, p99)
+        for path, p50, p95, p99 in response_time_percentiles_by_endpoint(connection)
+    }
+    return tuple(
+        EndpointStats(
+            path, count, float(rate), *durations.get(path, (None, None, None))
+        )
+        for path, count, rate in count_requests_by_endpoint(connection)
+    )
+
+
+def _summarize_period(
+    connection: duckdb.DuckDBPyConnection, start: datetime, end: datetime
+) -> tuple[dict[str, int], dict[str, EndpointStats]]:
+    from loglens.database import count_events_by_level, filter_events
+
+    with _scoped_database(filter_events(connection, start=start, end=end)) as scoped:
+        return (
+            dict(count_events_by_level(scoped)),
+            {stats.path: stats for stats in _summarize_endpoints(scoped)},
+        )
 
 
 def _summarize(
@@ -81,27 +221,15 @@ def _summarize(
     from loglens.database import (
         count_errors_by_time,
         count_events_by_level,
-        count_requests_by_endpoint,
         detect_error_spikes,
         detect_response_time_spikes,
-        response_time_percentiles_by_endpoint,
     )
 
     level_counts = tuple(count_events_by_level(connection))
-    durations = {
-        path: (p50, p95, p99)
-        for path, p50, p95, p99 in response_time_percentiles_by_endpoint(connection)
-    }
-    endpoints = tuple(
-        EndpointStats(
-            path, count, float(rate), *durations.get(path, (None, None, None))
-        )
-        for path, count, rate in count_requests_by_endpoint(connection)
-    )
     return Report(
         total_events=sum(count for _, count in level_counts),
         level_counts=level_counts,
-        endpoints=endpoints,
+        endpoints=_summarize_endpoints(connection),
         errors_by_time=tuple(count_errors_by_time(connection, fill_gaps=True)),
         exception_groups=exception_groups,
         error_spikes=tuple(
