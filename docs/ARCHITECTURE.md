@@ -1,4 +1,5 @@
 # Mapa kodu
+- `src/loglens/cli.py::compare` → `loglens compare DATABASE --baseline-start ISO --baseline-end ISO --current-start ISO --current-end ISO` porównuje endpointy w dwóch domkniętych okresach, pokazuje nowe i zanikające ścieżki oraz oznacza wzrost odsetka błędów lub p95 jako regresję.
 - `src/loglens/cli.py::anomalies` → `loglens anomalies DATABASE` czyta bazę bez zapisu i pokazuje skoki liczby błędów oraz p95 endpointów w minutowych przedziałach UTC, porównując je z bazą z maksymalnie pięciu poprzednich przedziałów.
 - `src/loglens/cli.py::report` → `loglens report DIRECTORY [--since 2h] [--out PATH] [--format markdown|html|csv]` wczytuje CLEF do bazy w pamięci i generuje raport do pliku lub na stdout, wybierając format według `--format`, rozszerzenia (`.md`, `.markdown`, `.html`, `.htm`, `.csv`) albo domyślnego Markdown przy braku rozszerzenia.
 - `src/loglens/report.py` → buduje raporty z poziomami, statystykami endpointów, szeregiem błędów, wyjątkami i anomaliami, renderuje Markdown i HTML, eksportuje statystyki endpointów do CSV, a przez `compare_periods` porównuje liczności, udział błędów i percentyle czasów odpowiedzi między dwoma domkniętymi przedziałami, zwracając zmiany bezwzględne i procentowe.
@@ -34,7 +35,6 @@
 - `src/loglens/clef.py` → odczyt pól `@t`, `@l`, `@mt` i `@m` z pojedynczej linii JSON do `LogEvent`, testowany w `tests/test_clef.py` na próbce `samples/basic.clef`.
 - `src/loglens/clef.py::parse_line` → normalizuje daty do UTC, zachowuje brak czasu i odrzuca błędne daty, a także zachowuje wyjątek `@x` i zagnieżdżony kontekst, pomijając metadane CLEF i odkodowując nazwy `@@`, co sprawdza `tests/test_clef.py`.
 - `src/loglens/clef.py::_normalize_level` → normalizuje sześć poziomów Serilog bez rozróżniania wielkości liter, domyślnie używa `Information` przy braku `@l` i odrzuca nieznane wartości; testy w `tests/test_clef.py`.
-- `src/loglens/clef.py::read_file` → czyta plik UTF-8 leniwie, przypisując zdarzeniom ścieżkę źródła i numer linii od 1; testy w `tests/test_reader.py`.
-- `src/loglens/clef.py::read_file(strict=False)` → pomija błędne linie z ostrzeżeniem zawierającym ścieżkę, numer linii i przyczynę; domyślny tryb ścisły i błędy plików nadal zgłaszają wyjątki, co sprawdza `tests/test_reader.py`.
+- `src/loglens/clef.py::read_file` → czyta UTF-8 leniwie, przypisuje źródło i numer linii od 1, przy `strict=False` pomija błędne linie z ostrzeżeniem zawierającym ścieżkę, numer i przyczynę, a w trybie ścisłym oraz przy błędach plików zgłasza wyjątki (`tests/test_reader.py`).
 - `pyproject.toml` i `tests/test_smoke.py` → konfigurują pakiet, pytest i ruff oraz sprawdzają import i zgodność wersji z metadanymi.
 - `README.md` i `TOPIC.md` → opisują zakres projektu, instalację, uruchomienie i sprawdzenia.
