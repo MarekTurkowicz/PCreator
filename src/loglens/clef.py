@@ -1,14 +1,29 @@
 """Parse CLEF JSON events from individual lines or a file stream."""
 
+import gzip
 import json
 import logging
+import zlib
 from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TextIO
 
 from loglens.models import LogEvent
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def open_log_file(path: str | Path) -> Iterator[TextIO]:
+    """Open a plain UTF-8 log or stream a .clef.gz log as UTF-8."""
+    open_stream = gzip.open if Path(path).name.lower().endswith(".clef.gz") else open
+    try:
+        with open_stream(path, "rt", encoding="utf-8") as stream:
+            yield stream
+    except (gzip.BadGzipFile, EOFError, zlib.error) as error:
+        raise gzip.BadGzipFile(f"{path}: {error}") from error
 
 
 def read_files(
@@ -33,7 +48,7 @@ def read_file(path: str | Path, *, strict: bool = True) -> Iterator[LogEvent]:
     containing the source path, line number and reason. File errors propagate
     in either mode. Call close() when stopping iteration early to release the file.
     """
-    with open(path, encoding="utf-8") as stream:
+    with open_log_file(path) as stream:
         for line_number, line in enumerate(stream, start=1):
             try:
                 event = parse_line(line)

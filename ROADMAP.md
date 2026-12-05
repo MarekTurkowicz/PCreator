@@ -58,7 +58,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 52. Dołącz anomalie do raportów Markdown i HTML; przetestuj raport bez anomalii.
 - [x] 53. Porównuj statystyki dwóch przedziałów czasu; przetestuj zmiany bezwzględne i procentowe.
 - [x] 54. Dodaj CLI compare dla regresji endpointów; przetestuj nowe i zanikające endpointy.
-- [ ] 55. Czytaj pliki CLEF gzip strumieniowo; przetestuj plik poprawny i uszkodzony.
+- [x] 55. Czytaj pliki CLEF gzip strumieniowo; przetestuj plik poprawny i uszkodzony.
 - [ ] 56. Pomijaj ponowny import plików według sumy treści; przetestuj powtórny ingest.
 - [ ] 57. Dodaj limit rozmiaru linii wejścia; przetestuj przekroczenie i kontynuację odczytu.
 - [ ] 58. Maskuj wskazane właściwości w eksportach; przetestuj brak poufnych wartości w raportach.
