@@ -1,6 +1,6 @@
 """Command-line entry point for LogLens."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Annotated
@@ -119,6 +119,113 @@ def stats(
         typer.echo(f"{path}\t{count}\t{error_rate:.2%}\t{percentiles}")
     if not endpoints:
         typer.echo("No data.")
+
+
+def _parse_compare_timestamp(value: str) -> datetime:
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise typer.BadParameter("Expected an ISO 8601 date or timestamp.") from error
+    if timestamp.tzinfo is None:
+        return timestamp.replace(tzinfo=timezone.utc)
+    return timestamp
+
+
+@app.command()
+def compare(
+    database: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True),
+    ],
+    baseline_start: Annotated[
+        datetime, typer.Option(parser=_parse_compare_timestamp, help="Baseline start.")
+    ],
+    baseline_end: Annotated[
+        datetime, typer.Option(parser=_parse_compare_timestamp, help="Baseline end.")
+    ],
+    current_start: Annotated[
+        datetime, typer.Option(parser=_parse_compare_timestamp, help="Current start.")
+    ],
+    current_end: Annotated[
+        datetime, typer.Option(parser=_parse_compare_timestamp, help="Current end.")
+    ],
+) -> None:
+    """Compare endpoints across two inclusive periods.
+
+    Use ISO 8601 dates or timestamps. Dates mean midnight and omitted offsets
+    mean UTC. An increase in error rate or p95 latency flags a regression.
+    """
+    import duckdb
+
+    from loglens.report import compare_periods
+
+    for start_option, start, end in (
+        ("--baseline-start", baseline_start, baseline_end),
+        ("--current-start", current_start, current_end),
+    ):
+        if start > end:
+            raise typer.BadParameter(
+                "Start must be before or equal to end.", param_hint=start_option
+            )
+
+    try:
+        with duckdb.connect(str(database), read_only=True) as connection:
+            comparison = compare_periods(
+                connection,
+                baseline_start=baseline_start,
+                baseline_end=baseline_end,
+                current_start=current_start,
+                current_end=current_end,
+            )
+    except (OSError, duckdb.Error) as error:
+        typer.echo(f"Cannot compare endpoints: {error}", err=True)
+        raise typer.Exit(code=1) from error
+
+    if not comparison.endpoints:
+        typer.echo("No endpoints in either period.")
+        return
+
+    typer.echo("Endpoint\tStatus\tMetric\tBaseline\tCurrent\tChange\tChange (%)")
+    for endpoint in comparison.endpoints:
+        if not endpoint.request_count.baseline:
+            status = "New"
+        elif not endpoint.request_count.current:
+            status = "Removed"
+        elif any(
+            change is not None and change > 0
+            for change in (
+                endpoint.error_rate.absolute_change,
+                endpoint.p95_ms.absolute_change,
+            )
+        ):
+            status = "Regressed"
+        else:
+            status = "No regression"
+
+        for label, metric, spec in (
+            ("Requests", endpoint.request_count, "d"),
+            ("Error rate", endpoint.error_rate, ".2%"),
+            ("p50 (ms)", endpoint.p50_ms, ".2f"),
+            ("p95 (ms)", endpoint.p95_ms, ".2f"),
+            ("p99 (ms)", endpoint.p99_ms, ".2f"),
+        ):
+            baseline, current = (
+                "-" if value is None else format(value, spec)
+                for value in (metric.baseline, metric.current)
+            )
+            absolute = metric.absolute_change
+            difference = "-"
+            if absolute is not None:
+                if spec == ".2%":
+                    difference = f"{absolute * 100:+.2f} pp"
+                else:
+                    difference = format(absolute, f"+{spec}")
+            relative = metric.percent_change
+            percent = "-" if relative is None else f"{relative:+.2f}%"
+            typer.echo(
+                f"{endpoint.path}\t{status}\t{label}\t{baseline}\t{current}"
+                f"\t{difference}\t{percent}"
+            )
 
 
 @app.command()
