@@ -29,12 +29,12 @@
 - `src/loglens/database.py::create_schema` → tworzy idempotentnie tabelę zdarzeń DuckDB z `sql/schema.sql`, pakowanym jako zasób; typy kolumn i pustą bazę sprawdza `tests/test_database.py`.
 - `src/loglens/cli.py` → aplikacja Typer z punktem wejścia w `pyproject.toml` udostępnia `version` i `inspect`, które odpowiednio pokazują wersję oraz strumieniowo liczą poprawne i błędne zdarzenia w katalogu.
 - `src/loglens/clef.py::read_files` → leniwie odczytuje kolejne pliki w kolejności wejścia, zachowując źródła i numery linii oraz tryb obsługi błędów; testy dwóch próbek i przypadków brzegowych w `tests/test_reader.py`.
-- `src/loglens/discovery.py::find_log_files` → zwraca posortowane według nazw pliki `.clef` i `.json` bez podkatalogów, ignorując wielkość liter rozszerzeń; testy w `tests/test_discovery.py` obejmują też puste katalogi i błędne ścieżki.
+- `src/loglens/discovery.py::find_log_files` → zwraca posortowane według nazw pliki `.clef`, `.json` i `.clef.gz` ze wskazanego katalogu, dopasowując rozszerzenia bez rozróżniania wielkości liter.
 - `src/loglens/__init__.py` → publiczny pakiet `loglens` i jego wersja.
 - `src/loglens/models.py` → model `LogEvent` z wartościami domyślnymi, kontekstem i lokalizacją źródłową, sprawdzany w `tests/test_models.py`.
 - `src/loglens/clef.py` → odczyt pól `@t`, `@l`, `@mt` i `@m` z pojedynczej linii JSON do `LogEvent`, testowany w `tests/test_clef.py` na próbce `samples/basic.clef`.
 - `src/loglens/clef.py::parse_line` → normalizuje daty do UTC, zachowuje brak czasu i odrzuca błędne daty, a także zachowuje wyjątek `@x` i zagnieżdżony kontekst, pomijając metadane CLEF i odkodowując nazwy `@@`, co sprawdza `tests/test_clef.py`.
 - `src/loglens/clef.py::_normalize_level` → normalizuje sześć poziomów Serilog bez rozróżniania wielkości liter, domyślnie używa `Information` przy braku `@l` i odrzuca nieznane wartości; testy w `tests/test_clef.py`.
-- `src/loglens/clef.py::read_file` → czyta UTF-8 leniwie, przypisuje źródło i numer linii od 1, przy `strict=False` pomija błędne linie z ostrzeżeniem zawierającym ścieżkę, numer i przyczynę, a w trybie ścisłym oraz przy błędach plików zgłasza wyjątki (`tests/test_reader.py`).
+- `src/loglens/clef.py::read_file` → czyta zwykłe i skompresowane logi UTF-8 przez wspólne z `inspect` otwieranie strumienia, zachowuje źródło i numer linii, ostrzega o błędnych liniach przy `strict=False` i zgłasza błędy pliku, w tym uszkodzenie gzip ze ścieżką archiwum.
 - `pyproject.toml` i `tests/test_smoke.py` → konfigurują pakiet, pytest i ruff oraz sprawdzają import i zgodność wersji z metadanymi.
 - `README.md` i `TOPIC.md` → opisują zakres projektu, instalację, uruchomienie i sprawdzenia.

@@ -1,5 +1,7 @@
 """Tests for the LogLens command-line interface."""
 
+import gzip
+
 import pytest
 
 pytest.importorskip("typer")
@@ -67,3 +69,23 @@ def test_inspect_reports_unreadable_encoding(tmp_path):
     assert result.exit_code == 1
     assert "Cannot inspect logs:" in result.output
     assert "Valid events:" not in result.output
+
+
+def test_inspect_counts_gzip_events(tmp_path):
+    (tmp_path / "events.clef.gz").write_bytes(gzip.compress(b"{}\ninvalid\n"))
+
+    result = CliRunner().invoke(app, ["inspect", str(tmp_path)])
+
+    assert result.exit_code == 0
+    assert result.output == "Valid events: 1\nInvalid events: 1\n"
+
+
+def test_inspect_reports_corrupt_gzip(tmp_path):
+    path = tmp_path / "corrupt.clef.gz"
+    path.write_bytes(b"invalid gzip")
+
+    result = CliRunner().invoke(app, ["inspect", str(tmp_path)])
+
+    assert result.exit_code == 1
+    assert "Cannot inspect logs:" in result.output
+    assert str(path) in result.output

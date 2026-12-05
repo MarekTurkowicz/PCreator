@@ -1,5 +1,6 @@
 """Streaming CLEF file reading and input locations."""
 
+import gzip
 import json
 
 import pytest
@@ -132,3 +133,31 @@ def test_read_file_tolerates_multiple_invalid_lines(tmp_path, caplog):
 def test_read_file_tolerant_mode_propagates_file_errors(tmp_path):
     with pytest.raises(FileNotFoundError):
         list(read_file(tmp_path / "missing.clef", strict=False))
+
+
+def test_read_file_streams_gzip_with_source_locations(tmp_path, caplog):
+    path = tmp_path / "events.CLEF.GZ"
+    events = read_file(str(path), strict=False)
+    path.write_bytes(
+        gzip.compress('{"@mt":"Zażółć"}\ninvalid\n{"@mt":"Last"}\n'.encode("utf-8"))
+    )
+
+    first = next(events)
+    last, = events
+
+    assert (first.message_template, first.line_number) == ("Zażółć", 1)
+    assert (last.message_template, last.line_number) == ("Last", 3)
+    assert first.source == last.source == str(path)
+    assert f"{path}:2" in caplog.text
+
+
+@pytest.mark.parametrize("strict", [True, False])
+def test_read_file_reports_truncated_gzip_after_yielding_event(tmp_path, strict):
+    path = tmp_path / "truncated.clef.gz"
+    path.write_bytes(gzip.compress(b'{"@mt":"First"}\n')[:-8])
+    events = read_file(path, strict=strict)
+
+    assert next(events).message_template == "First"
+    with pytest.raises(gzip.BadGzipFile) as error:
+        next(events)
+    assert str(path) in str(error.value)
