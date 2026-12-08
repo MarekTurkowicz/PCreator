@@ -390,7 +390,13 @@ def report(
     import duckdb
 
     from loglens.database import create_schema, insert_events
-    from loglens.report import build_report, render_csv, render_html, render_markdown
+    from loglens.report import (
+        build_report,
+        render_csv,
+        render_html,
+        render_markdown,
+        write_report,
+    )
 
     extension = out.suffix.lower() if out is not None else ""
     if output_format is None:
@@ -424,7 +430,7 @@ def report(
                 mask_properties=set(mask_properties or ()),
             )
         if out is not None:
-            out.write_text(content, encoding="utf-8", newline="")
+            write_report(out, content)
         else:
             typer.echo(content, nl=False)
     except (OSError, ValueError, duckdb.Error) as error:

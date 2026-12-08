@@ -18,6 +18,7 @@ from loglens.cli import app  # noqa: E402
 def test_report_writes_markdown_from_samples(tmp_path):
     samples = Path(__file__).parents[1] / "samples"
     output = tmp_path / "report.md"
+    output.write_text("previous report", encoding="utf-8")
 
     result = CliRunner().invoke(app, ["report", str(samples), "--out", str(output)])
 
@@ -26,6 +27,30 @@ def test_report_writes_markdown_from_samples(tmp_path):
     assert markdown.startswith("# LogLens report\n")
     assert "| Warning | 1 |" in markdown
     assert "## Endpoints\n" in markdown
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_report_preserves_existing_file_when_replacement_fails(tmp_path, monkeypatch):
+    samples = Path(__file__).parents[1] / "samples"
+    output = tmp_path / "report.md"
+    previous_report = b"previous report\r\n"
+    output.write_bytes(previous_report)
+
+    def fail_replace(temporary, destination):
+        assert destination == output
+        assert temporary.parent == output.parent
+        assert temporary.read_text(encoding="utf-8").startswith("# LogLens report\n")
+        assert output.read_bytes() == previous_report
+        raise OSError("simulated replacement failure")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+
+    result = CliRunner().invoke(app, ["report", str(samples), "--out", str(output)])
+
+    assert result.exit_code == 1, result.output
+    assert "simulated replacement failure" in result.stderr
+    assert output.read_bytes() == previous_report
+    assert list(tmp_path.iterdir()) == [output]
 
 
 def test_report_filters_by_since_and_prints_markdown(tmp_path):

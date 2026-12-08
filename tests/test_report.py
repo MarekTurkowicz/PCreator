@@ -3,9 +3,11 @@
 import csv
 from datetime import datetime, timedelta, timezone
 from io import StringIO
+from tempfile import NamedTemporaryFile
 
 import pytest
 
+import loglens.report as report_module
 from loglens.models import LogEvent
 from loglens.report import (
     EndpointStats,
@@ -17,6 +19,44 @@ from loglens.report import (
     render_html,
     render_markdown,
 )
+
+
+def test_write_report_preserves_file_after_partial_write(tmp_path, monkeypatch):
+    output = tmp_path / "report.csv"
+    previous_report = b"previous report\r\n"
+    output.write_bytes(previous_report)
+
+    def temporary_file_with_failed_write(*args, **kwargs):
+        temporary = NamedTemporaryFile(*args, **kwargs)
+        original_write = temporary.write
+
+        def fail_write(content):
+            original_write(content[:5])
+            raise OSError("simulated write failure")
+
+        monkeypatch.setattr(temporary, "write", fail_write)
+        return temporary
+
+    monkeypatch.setattr(
+        report_module, "NamedTemporaryFile", temporary_file_with_failed_write
+    )
+
+    with pytest.raises(OSError, match="simulated write failure"):
+        report_module.write_report(output, "endpoint,request_count\r\n")
+
+    assert output.read_bytes() == previous_report
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_write_report_replaces_existing_file(tmp_path):
+    output = tmp_path / "report.csv"
+    output.write_bytes(b"previous report")
+    content = "endpoint,request_count\r\n/żądania,1\r\n"
+
+    report_module.write_report(output, content)
+
+    assert output.read_bytes() == content.encode("utf-8")
+    assert list(tmp_path.iterdir()) == [output]
 
 
 @pytest.fixture
