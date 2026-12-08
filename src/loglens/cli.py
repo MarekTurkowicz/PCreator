@@ -378,6 +378,13 @@ def report(
             help="Override the extension. Defaults to Markdown without an extension.",
         ),
     ] = None,
+    mask_properties: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--mask-property",
+            help="Mask RequestPath or Elapsed in the export. Repeatable.",
+        ),
+    ] = None,
 ) -> None:
     """Generate a Markdown, HTML, or CSV report from a directory's CLEF logs."""
     import duckdb
@@ -412,7 +419,10 @@ def report(
         with duckdb.connect() as connection:
             create_schema(connection)
             insert_events(connection, read_files(paths, strict=False))
-            content = render(build_report(connection, since=since))
+            content = render(
+                build_report(connection, since=since),
+                mask_properties=set(mask_properties or ()),
+            )
         if out is not None:
             out.write_text(content, encoding="utf-8", newline="")
         else:
