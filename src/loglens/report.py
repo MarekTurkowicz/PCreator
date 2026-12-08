@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html import escape
 from io import StringIO
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING
 
 from loglens.exceptions import ExceptionGroupSummary, rank_exception_groups
@@ -20,6 +22,21 @@ if TYPE_CHECKING:
 _MARKDOWN_CELL_ESCAPES = str.maketrans({char: f"\\{char}" for char in "\\|`<>&[]*_~"})
 _ANOMALY_BUCKET_SIZE = timedelta(minutes=1)
 _ANOMALY_WINDOW_SIZE = 5
+
+
+def write_report(path: Path, content: str) -> None:
+    """Write the complete report before atomically replacing the destination."""
+    temporary = NamedTemporaryFile(
+        mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False
+    )
+    temporary_path = Path(temporary.name)
+    try:
+        with temporary:
+            temporary.write(content)
+        temporary_path.replace(path)
+    except BaseException:
+        temporary_path.unlink(missing_ok=True)
+        raise
 
 
 @dataclass(frozen=True)
