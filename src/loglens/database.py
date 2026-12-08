@@ -5,7 +5,9 @@ import math
 import re
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
+from hashlib import file_digest
 from importlib.resources import files
 from itertools import groupby
 from pathlib import Path
@@ -14,6 +16,7 @@ from typing import TYPE_CHECKING
 
 import duckdb
 
+from loglens.clef import read_file
 from loglens.models import LogEvent
 
 if TYPE_CHECKING:
@@ -395,4 +398,42 @@ def insert_events(
     if batch:
         connection.executemany(query, batch)
         inserted += len(batch)
+    return inserted
+
+
+def _file_signature(path: Path) -> tuple[int, int, int, int, int]:
+    info = path.stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def ingest_files(
+    connection: duckdb.DuckDBPyConnection, paths: Iterable[Path]
+) -> int:
+    """Import each new SHA-256 digest and its events in one transaction.
+
+    The caller must supply a connection with no active transaction.
+    """
+    sql = files("loglens").joinpath("sql")
+    connection.execute(sql.joinpath("ingest_schema.sql").read_text(encoding="utf-8"))
+    register = sql.joinpath("register_ingested_file.sql").read_text(encoding="utf-8")
+    inserted = 0
+    for path in paths:
+        signature = _file_signature(path)
+        with path.open("rb") as stream:
+            digest = file_digest(stream, "sha256").hexdigest()
+
+        connection.begin()
+        try:
+            registered = connection.execute(register, [digest]).fetchone()
+            count = 0
+            if registered is not None:
+                with closing(read_file(path, strict=False)) as events:
+                    count = insert_events(connection, events)
+            if _file_signature(path) != signature:
+                raise OSError(f"Log file changed during ingestion: {path}")
+        except BaseException:
+            connection.rollback()
+            raise
+        connection.commit()
+        inserted += count
     return inserted
