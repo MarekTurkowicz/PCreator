@@ -161,3 +161,37 @@ def test_read_file_reports_truncated_gzip_after_yielding_event(tmp_path, strict)
     with pytest.raises(gzip.BadGzipFile) as error:
         next(events)
     assert str(path) in str(error.value)
+
+
+@pytest.mark.parametrize("compressed", [False, True])
+def test_read_files_skips_oversized_lines_and_preserves_line_numbers(
+    tmp_path, caplog, compressed
+):
+    path = tmp_path / ("limited.clef.gz" if compressed else "limited.clef")
+    exact = '{"@m":"é"}'.encode()
+    oversized = '{"@m":"éé"}'.encode()
+    # Each oversized record should count once, even when read in many chunks.
+    data = exact + b"\r\n" + oversized + b"\r" + b" " * 100 + b"{}\n{}\n" + oversized
+    path.write_bytes(gzip.compress(data) if compressed else data)
+
+    events = list(read_files([path], strict=False, max_line_bytes=len(exact)))
+
+    assert [event.line_number for event in events] == [1, 4]
+    assert events[0].message == "é"
+    assert len(caplog.records) == 3
+    for record, line_number in zip(caplog.records, [2, 3, 5], strict=True):
+        assert f"{path}:{line_number}" in record.getMessage()
+        assert f"{len(exact)} bytes" in record.getMessage()
+
+    strict_events = read_file(path, max_line_bytes=len(exact))
+    assert next(strict_events).message == "é"
+    with pytest.raises(ValueError, match=rf"{len(exact)} bytes"):
+        next(strict_events)
+
+
+def test_read_file_rejects_nonpositive_line_limit(tmp_path):
+    path = tmp_path / "empty.clef"
+    path.touch()
+
+    with pytest.raises(ValueError, match="max_line_bytes"):
+        list(read_file(path, max_line_bytes=0))

@@ -35,6 +35,6 @@
 - `src/loglens/clef.py` → odczyt pól `@t`, `@l`, `@mt` i `@m` z pojedynczej linii JSON do `LogEvent`, testowany w `tests/test_clef.py` na próbce `samples/basic.clef`.
 - `src/loglens/clef.py::parse_line` → normalizuje daty do UTC, zachowuje brak czasu i odrzuca błędne daty, a także zachowuje wyjątek `@x` i zagnieżdżony kontekst, pomijając metadane CLEF i odkodowując nazwy `@@`, co sprawdza `tests/test_clef.py`.
 - `src/loglens/clef.py::_normalize_level` → normalizuje sześć poziomów Serilog bez rozróżniania wielkości liter, domyślnie używa `Information` przy braku `@l` i odrzuca nieznane wartości; testy w `tests/test_clef.py`.
-- `src/loglens/clef.py::read_file` → czyta zwykłe i skompresowane logi UTF-8 przez wspólne z `inspect` otwieranie strumienia, zachowuje źródło i numer linii, ostrzega o błędnych liniach przy `strict=False` i zgłasza błędy pliku, w tym uszkodzenie gzip ze ścieżką archiwum.
+- `src/loglens/clef.py::read_file` i `read_files` → strumieniowo czytają zwykłe i skompresowane logi UTF-8 z zachowaniem źródła i numeru linii oraz stosują wspólny z `inspect` limit linii (domyślnie 1 MiB bez końca linii, w API ustawiany przez `max_line_bytes`), zgłaszając błędy pliku i ostrzegając o pominiętych liniach przy `strict=False`.
 - `pyproject.toml` i `tests/test_smoke.py` → konfigurują pakiet, pytest i ruff oraz sprawdzają import i zgodność wersji z metadanymi.
 - `README.md` i `TOPIC.md` → opisują zakres projektu, instalację, uruchomienie i sprawdzenia.
