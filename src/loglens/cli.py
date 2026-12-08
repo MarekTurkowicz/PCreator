@@ -58,15 +58,15 @@ def ingest(
     ],
     database: Annotated[Path, typer.Argument(help="Destination DuckDB file.")],
 ) -> None:
-    """Append a directory's log events to DuckDB, skipping malformed lines."""
+    """Append new log files by content, skipping malformed lines."""
     import duckdb
 
-    from loglens.database import insert_events, open_database
+    from loglens.database import ingest_files, open_database
 
     try:
         paths = find_log_files(directory)
         with open_database(database) as connection:
-            inserted = insert_events(connection, read_files(paths, strict=False))
+            inserted = ingest_files(connection, paths)
     except (OSError, UnicodeError, duckdb.Error) as error:
         typer.echo(f"Cannot ingest logs: {error}", err=True)
         raise typer.Exit(code=1) from error
