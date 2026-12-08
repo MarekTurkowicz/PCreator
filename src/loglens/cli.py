@@ -8,7 +8,7 @@ from typing import Annotated
 import typer
 
 from loglens import __version__
-from loglens.clef import open_log_file, parse_line, read_files
+from loglens.clef import iter_log_lines, open_log_file, parse_line, read_files
 from loglens.discovery import find_log_files
 
 app = typer.Typer(help="Analyze Serilog CLEF logs.")
@@ -36,7 +36,10 @@ def inspect(
     try:
         for path in find_log_files(directory):
             with open_log_file(path) as stream:
-                for line in stream:
+                for line in iter_log_lines(stream):
+                    if line is None:
+                        invalid += 1
+                        continue
                     try:
                         parse_line(line)
                     except ValueError:

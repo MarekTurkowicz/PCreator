@@ -60,7 +60,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 54. Dodaj CLI compare dla regresji endpointów; przetestuj nowe i zanikające endpointy.
 - [x] 55. Czytaj pliki CLEF gzip strumieniowo; przetestuj plik poprawny i uszkodzony.
 - [x] 56. Pomijaj ponowny import plików według sumy treści; przetestuj powtórny ingest.
-- [ ] 57. Dodaj limit rozmiaru linii wejścia; przetestuj przekroczenie i kontynuację odczytu.
+- [x] 57. Dodaj limit rozmiaru linii wejścia; przetestuj przekroczenie i kontynuację odczytu.
 - [ ] 58. Maskuj wskazane właściwości w eksportach; przetestuj brak poufnych wartości w raportach.
 - [ ] 59. Zapisuj raporty atomowo przez plik tymczasowy; przetestuj zachowanie starego raportu po błędzie.
 - [ ] 60. Dodaj CLI demo analizujące małą wspólną próbkę CLEF; przetestuj przepływ do raportu i opisz użycie.

@@ -89,3 +89,13 @@ def test_inspect_reports_corrupt_gzip(tmp_path):
     assert result.exit_code == 1
     assert "Cannot inspect logs:" in result.output
     assert str(path) in result.output
+
+
+def test_inspect_counts_oversized_line_once_and_continues(tmp_path):
+    path = tmp_path / "oversized.clef.gz"
+    path.write_bytes(gzip.compress(b" " * (2 * 1024 * 1024) + b"{}\n{}\n"))
+
+    result = CliRunner().invoke(app, ["inspect", str(tmp_path)])
+
+    assert result.exit_code == 0
+    assert result.output == "Valid events: 1\nInvalid events: 1\n"

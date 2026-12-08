@@ -12,6 +12,8 @@ from typing import TextIO
 
 from loglens.models import LogEvent
 
+DEFAULT_MAX_LINE_BYTES = 1024 * 1024
+
 logger = logging.getLogger(__name__)
 
 
@@ -26,8 +28,34 @@ def open_log_file(path: str | Path) -> Iterator[TextIO]:
         raise gzip.BadGzipFile(f"{path}: {error}") from error
 
 
+def iter_log_lines(
+    stream: TextIO, *, max_line_bytes: int = DEFAULT_MAX_LINE_BYTES
+) -> Iterator[str | None]:
+    """Yield lines, using None for records over the UTF-8 byte limit.
+
+    The limit excludes line endings. The text stream normalizes them to LF.
+    """
+    if max_line_bytes < 1:
+        raise ValueError("max_line_bytes must be positive")
+
+    # Each character takes at least one byte. Read one extra character
+    # to distinguish a line at the limit from an oversized one.
+    read_size = max_line_bytes + 1
+    while line := stream.readline(read_size):
+        if len(line.removesuffix("\n").encode("utf-8")) <= max_line_bytes:
+            yield line
+            continue
+
+        yield None
+        while len(line) == read_size and not line.endswith("\n"):
+            line = stream.readline(read_size)
+
+
 def read_files(
-    paths: Iterable[str | Path], *, strict: bool = True
+    paths: Iterable[str | Path],
+    *,
+    strict: bool = True,
+    max_line_bytes: int = DEFAULT_MAX_LINE_BYTES,
 ) -> Iterator[LogEvent]:
     """Yield events from each path in input order, preserving source locations.
 
@@ -36,21 +64,31 @@ def read_files(
     early to release the current file.
     """
     for path in paths:
-        yield from read_file(path, strict=strict)
+        yield from read_file(path, strict=strict, max_line_bytes=max_line_bytes)
 
 
-def read_file(path: str | Path, *, strict: bool = True) -> Iterator[LogEvent]:
+def read_file(
+    path: str | Path,
+    *,
+    strict: bool = True,
+    max_line_bytes: int = DEFAULT_MAX_LINE_BYTES,
+) -> Iterator[LogEvent]:
     """Yield events lazily with their source path and one-based line number.
 
     The UTF-8 file is opened on the first iteration and closed on exhaustion,
-    an error, or explicit iterator.close(). By default invalid lines propagate
-    the parser's exception. With strict=False they are skipped with a warning
-    containing the source path, line number and reason. File errors propagate
+    an error, or explicit iterator.close(). Invalid lines and lines over
+    max_line_bytes (excluding line endings) raise ValueError in strict mode.
+    With strict=False they are skipped with a warning containing the source
+    path, line number and reason. File errors propagate
     in either mode. Call close() when stopping iteration early to release the file.
     """
     with open_log_file(path) as stream:
-        for line_number, line in enumerate(stream, start=1):
+        for line_number, line in enumerate(
+            iter_log_lines(stream, max_line_bytes=max_line_bytes), start=1
+        ):
             try:
+                if line is None:
+                    raise ValueError(f"CLEF line exceeds {max_line_bytes} bytes")
                 event = parse_line(line)
             except ValueError as error:
                 if strict:
