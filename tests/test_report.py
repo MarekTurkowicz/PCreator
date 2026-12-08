@@ -236,6 +236,31 @@ def test_render_anomalies_displays_intervals_and_escapes_the_endpoint():
     ) in html
 
 
+@pytest.mark.parametrize("render", [render_markdown, render_html, render_csv])
+def test_export_masks_only_selected_properties(render):
+    start = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    report = Report(
+        total_events=10,
+        level_counts=(("Information", 10),),
+        endpoints=(EndpointStats("/private", 10, 0, 123.45, 456.78, 456.78),),
+        errors_by_time=(),
+        exception_groups=(),
+        response_time_spikes=((start, "/private", 456.78, 123.45),),
+    )
+
+    paths_masked = render(report, mask_properties={"RequestPath"})
+    assert "/private" not in paths_masked
+    assert "456.78" in paths_masked
+    assert paths_masked.count("REDACTED") == (1 if render is render_csv else 2)
+
+    elapsed_masked = render(report, mask_properties={"Elapsed"})
+    assert "/private" in elapsed_masked
+    assert "123.45" not in elapsed_masked
+    assert "456.78" not in elapsed_masked
+    assert elapsed_masked.count("REDACTED") == (3 if render is render_csv else 5)
+    assert "/private" in render(report)
+
+
 def test_render_markdown_formats_summary_and_endpoint_tables():
     report = Report(
         total_events=4,

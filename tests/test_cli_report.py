@@ -1,5 +1,6 @@
 """The report command analyzes a directory and selects an output format."""
 
+import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -81,6 +82,44 @@ def test_report_accepts_explicit_format_on_stdout(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert result.stdout.startswith("<!doctype html>\n")
+
+
+@pytest.mark.parametrize(
+    ("output_format", "endpoint_row"),
+    [
+        ("markdown", "| REDACTED | 10 | 0.00% | REDACTED | REDACTED | REDACTED |"),
+        ("html", "<td>REDACTED</td><td>10</td><td>0.00%</td><td>REDACTED</td>"),
+        ("csv", "REDACTED,10,0.0,REDACTED,REDACTED,REDACTED"),
+    ],
+)
+def test_report_masks_properties_in_exports(tmp_path, output_format, endpoint_row):
+    measurements = [("2026-01-01T12:00:00Z", 123.45), ("2026-01-01T12:01:00Z", 456.78)]
+    events = [
+        {"@t": time, "RequestPath": "/private-token", "Elapsed": elapsed}
+        for time, elapsed in measurements
+        for _ in range(5)
+    ]
+    events.append({"RequestPath": "/other-private-token", "Elapsed": 123.45})
+    source = tmp_path / "requests.clef"
+    original = "\n".join(map(json.dumps, events)) + "\n"
+    source.write_text(original, encoding="utf-8")
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "report", str(tmp_path), "--format", output_format,
+            "--mask-property", "RequestPath", "--mask-property", "Elapsed",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert endpoint_row in result.stdout
+    assert "private-token" not in result.stdout
+    assert "123.45" not in result.stdout
+    assert "456.78" not in result.stdout
+    if output_format != "csv":
+        assert "Response time spikes" in result.stdout
+    assert source.read_text(encoding="utf-8") == original
 
 
 def test_report_explicit_format_overrides_output_extension(tmp_path):

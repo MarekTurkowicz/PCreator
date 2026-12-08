@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -253,8 +253,12 @@ def _anomaly_interval(start: datetime) -> tuple[str, str]:
     return start.isoformat(), (start + _ANOMALY_BUCKET_SIZE).isoformat()
 
 
+def _mask_property[T](value: T, name: str, mask_properties: Collection[str]) -> T | str:
+    return "REDACTED" if name in mask_properties else value
+
+
 def _anomaly_tables(
-    report: Report,
+    report: Report, mask_properties: Collection[str],
 ) -> Iterable[tuple[str, tuple[str, ...], Iterable[tuple[str, ...]]]]:
     interval_headers = ("Start (UTC)", "End (UTC)")
     if report.error_spikes:
@@ -271,7 +275,12 @@ def _anomaly_tables(
             "Response time spikes",
             (*interval_headers, "Endpoint", "p95 (ms)", "Baseline (ms)"),
             (
-                (*_anomaly_interval(start), path, f"{p95:.2f}", f"{baseline:.2f}")
+                (
+                    *_anomaly_interval(start),
+                    _mask_property(path, "RequestPath", mask_properties),
+                    _mask_property(f"{p95:.2f}", "Elapsed", mask_properties),
+                    _mask_property(f"{baseline:.2f}", "Elapsed", mask_properties),
+                )
                 for start, path, p95, baseline in report.response_time_spikes
             ),
         )
@@ -281,7 +290,7 @@ def _escape_markdown_cell(value: str) -> str:
     return " ".join(value.splitlines()).translate(_MARKDOWN_CELL_ESCAPES)
 
 
-def render_markdown(report: Report) -> str:
+def render_markdown(report: Report, *, mask_properties: Collection[str] = ()) -> str:
     """Render the event summary, endpoint metrics, and anomalies as Markdown."""
     lines = ["# LogLens report", "", "## Summary", ""]
     lines.extend([f"Total events: {report.total_events}", ""])
@@ -301,9 +310,13 @@ def render_markdown(report: Report) -> str:
             "| --- | ---: | ---: | ---: | ---: | ---: |",
         ])
         for endpoint in report.endpoints:
-            path = _escape_markdown_cell(endpoint.path)
+            path = _escape_markdown_cell(
+                _mask_property(endpoint.path, "RequestPath", mask_properties)
+            )
             percentiles = " | ".join(
-                "-" if value is None else f"{value:.2f}"
+                _mask_property(
+                    "-" if value is None else f"{value:.2f}", "Elapsed", mask_properties
+                )
                 for value in (endpoint.p50_ms, endpoint.p95_ms, endpoint.p99_ms)
             )
             lines.append(
@@ -316,7 +329,7 @@ def render_markdown(report: Report) -> str:
     lines.extend(["", "## Anomalies"])
     if not report.error_spikes and not report.response_time_spikes:
         lines.extend(["", "No anomalies."])
-    for title, headers, rows in _anomaly_tables(report):
+    for title, headers, rows in _anomaly_tables(report, mask_properties):
         lines.extend([
             "",
             f"### {title}",
@@ -332,7 +345,7 @@ def render_markdown(report: Report) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_csv(report: Report) -> str:
+def render_csv(report: Report, *, mask_properties: Collection[str] = ()) -> str:
     """Render endpoint statistics as CSV with fractional error rates."""
     output = StringIO(newline="")
     writer = csv.writer(output)
@@ -341,12 +354,12 @@ def render_csv(report: Report) -> str:
     )
     writer.writerows(
         (
-            endpoint.path,
+            _mask_property(endpoint.path, "RequestPath", mask_properties),
             endpoint.request_count,
             endpoint.error_rate,
-            endpoint.p50_ms,
-            endpoint.p95_ms,
-            endpoint.p99_ms,
+            _mask_property(endpoint.p50_ms, "Elapsed", mask_properties),
+            _mask_property(endpoint.p95_ms, "Elapsed", mask_properties),
+            _mask_property(endpoint.p99_ms, "Elapsed", mask_properties),
         )
         for endpoint in report.endpoints
     )
@@ -363,7 +376,7 @@ def _html_table(headers: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> li
     return lines
 
 
-def render_html(report: Report) -> str:
+def render_html(report: Report, *, mask_properties: Collection[str] = ()) -> str:
     """Render the event summary, endpoint metrics, and anomalies as standalone HTML."""
     lines = [
         "<!doctype html>",
@@ -388,11 +401,13 @@ def render_html(report: Report) -> str:
         endpoint_rows = []
         for endpoint in report.endpoints:
             percentiles = tuple(
-                "-" if value is None else f"{value:.2f}"
+                _mask_property(
+                    "-" if value is None else f"{value:.2f}", "Elapsed", mask_properties
+                )
                 for value in (endpoint.p50_ms, endpoint.p95_ms, endpoint.p99_ms)
             )
             endpoint_rows.append((
-                endpoint.path,
+                _mask_property(endpoint.path, "RequestPath", mask_properties),
                 str(endpoint.request_count),
                 f"{endpoint.error_rate:.2%}",
                 *percentiles,
@@ -407,7 +422,7 @@ def render_html(report: Report) -> str:
     lines.append("<h2>Anomalies</h2>")
     if not report.error_spikes and not report.response_time_spikes:
         lines.append("<p>No anomalies.</p>")
-    for title, headers, rows in _anomaly_tables(report):
+    for title, headers, rows in _anomaly_tables(report, mask_properties):
         lines.append(f"<h3>{escape(title)}</h3>")
         lines.extend(_html_table(headers, rows))
 
