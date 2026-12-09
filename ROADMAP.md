@@ -63,4 +63,4 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 57. Dodaj limit rozmiaru linii wejścia; przetestuj przekroczenie i kontynuację odczytu.
 - [x] 58. Maskuj wskazane właściwości w eksportach; przetestuj brak poufnych wartości w raportach.
 - [x] 59. Zapisuj raporty atomowo przez plik tymczasowy; przetestuj zachowanie starego raportu po błędzie.
-- [ ] 60. Dodaj CLI demo analizujące małą wspólną próbkę CLEF; przetestuj przepływ do raportu i opisz użycie.
+- [x] 60. Dodaj CLI demo analizujące małą wspólną próbkę CLEF; przetestuj przepływ do raportu i opisz użycie.

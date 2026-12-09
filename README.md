@@ -1,11 +1,9 @@
 # LogLens
 
-LogLens to projekt narzędzia do analizy logów Serilog w formacie CLEF / compact
-JSON. Docelowo pakiet Pythona będzie strumieniowo wczytywać logi, analizować
-błędy i czasy odpowiedzi w DuckDB/pandas oraz tworzyć raporty Markdown, HTML
-i CSV. Generator przykładowych logów powstanie w C# (.NET 8).
-
-Obecnie dostępny jest szkielet pakietu `loglens` z numerem wersji.
+LogLens analizuje logi Serilog w formacie CLEF / compact JSON. Pakiet Pythona
+strumieniowo wczytuje logi, analizuje błędy i czasy odpowiedzi w DuckDB/pandas
+oraz tworzy raporty Markdown, HTML i CSV. Generator przykładowych logów
+korzysta z C# i .NET 8.
 Plan rozwoju: [ROADMAP.md](ROADMAP.md).
 Mapa kodu: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -24,6 +22,14 @@ Na Windows aktywuj środowisko poleceniem `.venv\Scripts\Activate.ps1`
 w PowerShell. Instalacja zależności wymaga indeksu pakietów lub lokalnie
 przygotowanych pakietów.
 
+## Przykładowa analiza
+
+Po instalacji uruchom `loglens demo`, aby zobaczyć raport Markdown z próbki
+CLEF dołączonej do pakietu. Próbka zawiera jedno nieudane żądanie do
+`/api/orders`. Polecenie działa z dowolnego katalogu i nie wymaga .NET.
+Użyj `loglens demo --out demo.md`, aby zapisać raport do pliku. Rozszerzenia
+`.html` i `.csv` wybierają odpowiednio HTML i CSV.
+
 ## Sprawdzenie projektu
 
 ```bash
@@ -33,5 +39,4 @@ pytest -q
 
 Testy korzystają z `src/` przez konfigurację pytest, więc po zainstalowaniu
 narzędzi można je uruchamiać bez instalacji samego pakietu.
-CLI i generator .NET zostaną dodane w kolejnych krokach; testy Pythona
-będą działać niezależnie od środowiska .NET.
+Testy Pythona działają niezależnie od środowiska .NET.

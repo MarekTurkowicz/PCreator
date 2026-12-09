@@ -20,7 +20,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-loglens = ["sql/*.sql"]
+loglens = ["sql/*.sql", "samples/dotnet-error.clef"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

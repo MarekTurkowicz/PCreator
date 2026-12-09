@@ -2,6 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+from importlib.resources import as_file, files
 from pathlib import Path
 from typing import Annotated
 
@@ -387,6 +388,34 @@ def report(
     ] = None,
 ) -> None:
     """Generate a Markdown, HTML, or CSV report from a directory's CLEF logs."""
+    _generate_report(
+        directory,
+        since=since,
+        out=out,
+        output_format=output_format,
+        mask_properties=mask_properties,
+    )
+
+
+@app.command()
+def demo(
+    out: Annotated[
+        Path | None, typer.Option(dir_okay=False, help="Write the report to this file.")
+    ] = None,
+) -> None:
+    """Analyze the bundled Serilog sample and generate a report."""
+    with as_file(files("loglens").joinpath("samples")) as directory:
+        _generate_report(directory, out=out)
+
+
+def _generate_report(
+    directory: Path,
+    *,
+    out: Path | None,
+    since: str | None = None,
+    output_format: ReportFormat | None = None,
+    mask_properties: list[str] | None = None,
+) -> None:
     import duckdb
 
     from loglens.database import create_schema, insert_events
