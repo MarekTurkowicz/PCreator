@@ -29,7 +29,7 @@
 - `src/loglens/database.py::create_schema` → tworzy idempotentnie tabelę zdarzeń DuckDB z `sql/schema.sql`, pakowanym jako zasób; typy kolumn i pustą bazę sprawdza `tests/test_database.py`.
 - `src/loglens/cli.py` → aplikacja Typer z punktem wejścia w `pyproject.toml` udostępnia `version` i `inspect`, które odpowiednio pokazują wersję oraz strumieniowo liczą poprawne i błędne zdarzenia w katalogu.
 - `src/loglens/clef.py::read_files` → leniwie odczytuje kolejne pliki w kolejności wejścia, zachowując źródła i numery linii oraz tryb obsługi błędów; testy dwóch próbek i przypadków brzegowych w `tests/test_reader.py`.
-- `src/loglens/discovery.py::find_log_files` → zwraca posortowane według nazw pliki `.clef`, `.json` i `.clef.gz` ze wskazanego katalogu, dopasowując rozszerzenia bez rozróżniania wielkości liter.
+- `src/loglens/discovery.py::find_log_files` → zwraca pliki `.clef`, `.json` i `.clef.gz` posortowane według ścieżek względnych, a opcja `--recursive` poleceń `inspect`, `ingest` i `report` włącza przeszukiwanie podkatalogów bez podążania za dowiązaniami do katalogów.
 - `src/loglens/__init__.py` → publiczny pakiet `loglens` i jego wersja.
 - `src/loglens/models.py` → model `LogEvent` z wartościami domyślnymi, kontekstem i lokalizacją źródłową, sprawdzany w `tests/test_models.py`.
 - `src/loglens/clef.py` → odczyt pól `@t`, `@l`, `@mt` i `@m` z pojedynczej linii JSON do `LogEvent`, testowany w `tests/test_clef.py` na próbce `samples/basic.clef`.

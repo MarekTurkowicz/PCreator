@@ -99,3 +99,34 @@ def test_inspect_counts_oversized_line_once_and_continues(tmp_path):
 
     assert result.exit_code == 0
     assert result.output == "Valid events: 1\nInvalid events: 1\n"
+
+
+@pytest.mark.parametrize(
+    ("command", "output_prefix"),
+    [
+        ("inspect", "Valid events: "),
+        ("ingest", "Inserted events: "),
+        ("report", "Total events: "),
+    ],
+)
+def test_directory_commands_read_nested_logs_on_request(
+    tmp_path, command, output_prefix
+):
+    if command != "inspect":
+        pytest.importorskip("duckdb")
+    directory = tmp_path / "logs"
+    nested = directory / "nested"
+    nested.mkdir(parents=True)
+    (nested / "events.clef").write_text("{}\n", encoding="utf-8")
+    args = [command, str(directory)]
+    if command == "ingest":
+        args.append(str(tmp_path / "events.duckdb"))
+
+    runner = CliRunner()
+    default = runner.invoke(app, args)
+    recursive = runner.invoke(app, [*args, "--recursive"])
+
+    assert default.exit_code == 0, default.output
+    assert f"{output_prefix}0\n" in default.output
+    assert recursive.exit_code == 0, recursive.output
+    assert f"{output_prefix}1\n" in recursive.output

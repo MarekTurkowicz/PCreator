@@ -64,3 +64,13 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 58. Maskuj wskazane właściwości w eksportach; przetestuj brak poufnych wartości w raportach.
 - [x] 59. Zapisuj raporty atomowo przez plik tymczasowy; przetestuj zachowanie starego raportu po błędzie.
 - [x] 60. Dodaj CLI demo analizujące małą wspólną próbkę CLEF; przetestuj przepływ do raportu i opisz użycie.
+- [x] 61. Dodaj opcję `--recursive` do inspect, ingest i report; przetestuj odczyt podkatalogów i kolejność ścieżek.
+- [ ] 62. Dodaj raport JSON ze stabilnymi nazwami pól i wartościami null; przetestuj pusty raport i dobór formatu w CLI.
+- [ ] 63. Dodaj CLI search filtrujące komunikaty po dosłownym fragmencie tekstu; przetestuj znaki specjalne i limit wyników.
+- [ ] 64. Dodaj do search filtry czasu, poziomu i właściwości kontekstu; przetestuj łączenie filtrów.
+- [ ] 65. Eksportuj wyniki search jako CLEF ze wszystkimi polami zdarzeń; przetestuj ponowny odczyt eksportu.
+- [ ] 66. Pokaż w CLI historię importu z liczbą zdarzeń na plik; przetestuj ponowny import i bazę ze starszym schematem.
+- [ ] 67. Obliczaj rozkład kodów HTTP według endpointu; przetestuj brakujące i niepoprawne kody.
+- [ ] 68. Dodaj rozkład kodów HTTP do raportów Markdown i HTML; przetestuj wyświetlanie pustych danych.
+- [ ] 69. Grupuj żądania według metody HTTP i ścieżki na żądanie użytkownika; przetestuj rozróżnienie GET i POST.
+- [ ] 70. Dodaj do compare opcjonalne progi regresji i kod zakończenia dla CI; przetestuj wartości graniczne.
