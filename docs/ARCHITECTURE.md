@@ -32,6 +32,7 @@
 - `src/loglens/discovery.py::find_log_files` → zwraca pliki `.clef`, `.json` i `.clef.gz` posortowane według ścieżek względnych, a opcja `--recursive` poleceń `inspect`, `ingest` i `report` włącza przeszukiwanie podkatalogów bez podążania za dowiązaniami do katalogów.
 - `src/loglens/__init__.py` → publiczny pakiet `loglens` i jego wersja.
 - `src/loglens/models.py` → model `LogEvent` z wartościami domyślnymi, kontekstem i lokalizacją źródłową, sprawdzany w `tests/test_models.py`.
+- `src/loglens/reader.py::read_file` → leniwie czyta plik CLEF w UTF-8, przypisując zdarzeniom ścieżkę źródłową i numery linii od 1; testy w `tests/test_reader.py`.
 - `src/loglens/clef.py` → odczyt pól `@t`, `@l`, `@mt` i `@m` z pojedynczej linii JSON do `LogEvent`, testowany w `tests/test_clef.py` na próbce `samples/basic.clef`.
 - `src/loglens/clef.py::parse_line` → normalizuje daty do UTC, zachowuje brak czasu i odrzuca błędne daty, a także zachowuje wyjątek `@x` i zagnieżdżony kontekst, pomijając metadane CLEF i odkodowując nazwy `@@`, co sprawdza `tests/test_clef.py`.
 - `src/loglens/clef.py::_normalize_level` → normalizuje sześć poziomów Serilog bez rozróżniania wielkości liter, domyślnie używa `Information` przy braku `@l` i odrzuca nieznane wartości; testy w `tests/test_clef.py`.
