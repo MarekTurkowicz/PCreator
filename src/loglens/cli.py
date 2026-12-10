@@ -13,6 +13,9 @@ from loglens.clef import iter_log_lines, open_log_file, parse_line, read_files
 from loglens.discovery import find_log_files
 
 app = typer.Typer(help="Analyze Serilog CLEF logs.")
+RecursiveOption = Annotated[
+    bool, typer.Option("--recursive", help="Include log files in subdirectories.")
+]
 
 
 @app.callback()
@@ -31,11 +34,12 @@ def inspect(
     directory: Annotated[
         Path, typer.Argument(exists=True, file_okay=False, readable=True)
     ],
+    recursive: RecursiveOption = False,
 ) -> None:
     """Count valid and invalid CLEF events in a directory's log files."""
     valid = invalid = 0
     try:
-        for path in find_log_files(directory):
+        for path in find_log_files(directory, recursive=recursive):
             with open_log_file(path) as stream:
                 for line in iter_log_lines(stream):
                     if line is None:
@@ -61,6 +65,7 @@ def ingest(
         Path, typer.Argument(exists=True, file_okay=False, readable=True)
     ],
     database: Annotated[Path, typer.Argument(help="Destination DuckDB file.")],
+    recursive: RecursiveOption = False,
 ) -> None:
     """Append new log files by content, skipping malformed lines."""
     import duckdb
@@ -68,7 +73,7 @@ def ingest(
     from loglens.database import ingest_files, open_database
 
     try:
-        paths = find_log_files(directory)
+        paths = find_log_files(directory, recursive=recursive)
         with open_database(database) as connection:
             inserted = ingest_files(connection, paths)
     except (OSError, UnicodeError, duckdb.Error) as error:
@@ -386,6 +391,7 @@ def report(
             help="Mask RequestPath or Elapsed in the export. Repeatable.",
         ),
     ] = None,
+    recursive: RecursiveOption = False,
 ) -> None:
     """Generate a Markdown, HTML, or CSV report from a directory's CLEF logs."""
     _generate_report(
@@ -394,6 +400,7 @@ def report(
         out=out,
         output_format=output_format,
         mask_properties=mask_properties,
+        recursive=recursive,
     )
 
 
@@ -415,6 +422,7 @@ def _generate_report(
     since: str | None = None,
     output_format: ReportFormat | None = None,
     mask_properties: list[str] | None = None,
+    recursive: bool = False,
 ) -> None:
     import duckdb
 
@@ -450,7 +458,7 @@ def _generate_report(
     }[output_format]
 
     try:
-        paths = find_log_files(directory)
+        paths = find_log_files(directory, recursive=recursive)
         with duckdb.connect() as connection:
             create_schema(connection)
             insert_events(connection, read_files(paths, strict=False))
