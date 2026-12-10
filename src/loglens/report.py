@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -381,6 +382,63 @@ def render_csv(report: Report, *, mask_properties: Collection[str] = ()) -> str:
         for endpoint in report.endpoints
     )
     return output.getvalue()
+
+
+def render_json(report: Report, *, mask_properties: Collection[str] = ()) -> str:
+    """Render all report sections with named fields and ISO 8601 timestamps."""
+    payload = {
+        "total_events": report.total_events,
+        "level_counts": [
+            {"level": level, "count": count} for level, count in report.level_counts
+        ],
+        "endpoints": [
+            {
+                "path": _mask_property(endpoint.path, "RequestPath", mask_properties),
+                "request_count": endpoint.request_count,
+                "error_rate": endpoint.error_rate,
+                "p50_ms": _mask_property(endpoint.p50_ms, "Elapsed", mask_properties),
+                "p95_ms": _mask_property(endpoint.p95_ms, "Elapsed", mask_properties),
+                "p99_ms": _mask_property(endpoint.p99_ms, "Elapsed", mask_properties),
+            }
+            for endpoint in report.endpoints
+        ],
+        "errors_by_time": [
+            {"start": start.isoformat(), "count": count}
+            for start, count in report.errors_by_time
+        ],
+        "exception_groups": [
+            {
+                "exception_type": group.signature[0],
+                "message": group.signature[1],
+                "count": group.count,
+                "first_seen": (
+                    group.first_seen.isoformat() if group.first_seen else None
+                ),
+                "last_seen": group.last_seen.isoformat() if group.last_seen else None,
+            }
+            for group in report.exception_groups
+        ],
+        "error_spikes": [
+            {
+                "start": start.isoformat(),
+                "end": (start + _ANOMALY_BUCKET_SIZE).isoformat(),
+                "count": count,
+                "baseline": baseline,
+            }
+            for start, count, baseline in report.error_spikes
+        ],
+        "response_time_spikes": [
+            {
+                "start": start.isoformat(),
+                "end": (start + _ANOMALY_BUCKET_SIZE).isoformat(),
+                "path": _mask_property(path, "RequestPath", mask_properties),
+                "p95_ms": _mask_property(p95, "Elapsed", mask_properties),
+                "baseline_ms": _mask_property(baseline, "Elapsed", mask_properties),
+            }
+            for start, path, p95, baseline in report.response_time_spikes
+        ],
+    }
+    return json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
 
 
 def _html_table(headers: tuple[str, ...], rows: Iterable[tuple[str, ...]]) -> list[str]:

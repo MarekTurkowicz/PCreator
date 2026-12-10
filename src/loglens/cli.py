@@ -363,6 +363,7 @@ class ReportFormat(str, Enum):
     MARKDOWN = "markdown"
     HTML = "html"
     CSV = "csv"
+    JSON = "json"
 
 
 @app.command()
@@ -393,7 +394,7 @@ def report(
     ] = None,
     recursive: RecursiveOption = False,
 ) -> None:
-    """Generate a Markdown, HTML, or CSV report from a directory's CLEF logs."""
+    """Generate a Markdown, HTML, CSV, or JSON report from a directory's CLEF logs."""
     _generate_report(
         directory,
         since=since,
@@ -431,6 +432,7 @@ def _generate_report(
         build_report,
         render_csv,
         render_html,
+        render_json,
         render_markdown,
         write_report,
     )
@@ -444,6 +446,7 @@ def _generate_report(
             ".html": ReportFormat.HTML,
             ".htm": ReportFormat.HTML,
             ".csv": ReportFormat.CSV,
+            ".json": ReportFormat.JSON,
         }.get(extension)
         if output_format is None:
             raise typer.BadParameter(
@@ -455,10 +458,17 @@ def _generate_report(
         ReportFormat.MARKDOWN: render_markdown,
         ReportFormat.HTML: render_html,
         ReportFormat.CSV: render_csv,
+        ReportFormat.JSON: render_json,
     }[output_format]
 
     try:
         paths = find_log_files(directory, recursive=recursive)
+        if output_format is ReportFormat.JSON and out and extension == ".json":
+            destination_parent = out.parent.resolve()
+            paths = [
+                path for path in paths
+                if path.name != out.name or path.parent.resolve() != destination_parent
+            ]
         with duckdb.connect() as connection:
             create_schema(connection)
             insert_events(connection, read_files(paths, strict=False))
