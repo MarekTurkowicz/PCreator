@@ -1,6 +1,7 @@
 """Report statistics for a selected time range."""
 
 import csv
+import json
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 from tempfile import NamedTemporaryFile
@@ -8,6 +9,7 @@ from tempfile import NamedTemporaryFile
 import pytest
 
 import loglens.report as report_module
+from loglens.exceptions import ExceptionGroupSummary
 from loglens.models import LogEvent
 from loglens.report import (
     EndpointStats,
@@ -17,6 +19,7 @@ from loglens.report import (
     compare_periods,
     render_csv,
     render_html,
+    render_json,
     render_markdown,
 )
 
@@ -299,6 +302,67 @@ def test_export_masks_only_selected_properties(render):
     assert "456.78" not in elapsed_masked
     assert elapsed_masked.count("REDACTED") == (3 if render is render_csv else 5)
     assert "/private" in render(report)
+
+
+def test_render_json_includes_all_empty_sections():
+    report = Report(0, (), (), (), ())
+
+    assert json.loads(render_json(report)) == {
+        "total_events": 0,
+        "level_counts": [],
+        "endpoints": [],
+        "errors_by_time": [],
+        "exception_groups": [],
+        "error_spikes": [],
+        "response_time_spikes": [],
+    }
+
+
+def test_render_json_names_fields_and_preserves_values():
+    start = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    report = Report(
+        total_events=3,
+        level_counts=(("Error", 3),),
+        endpoints=(EndpointStats("/żądanie", 3, 1.0, 12.34, 23.45, 34.56),),
+        errors_by_time=((start, 3),),
+        exception_groups=(ExceptionGroupSummary((None, "Błąd"), 1, None, None),),
+        error_spikes=((start, 3, 1.25),),
+        response_time_spikes=((start, "/żądanie", 23.45, 10.75),),
+    )
+
+    exported = json.loads(render_json(report))
+    interval = {
+        "start": start.isoformat(),
+        "end": (start + timedelta(minutes=1)).isoformat(),
+    }
+    assert exported == {
+        "total_events": 3,
+        "level_counts": [{"level": "Error", "count": 3}],
+        "endpoints": [{
+            "path": "/żądanie", "request_count": 3, "error_rate": 1.0,
+            "p50_ms": 12.34, "p95_ms": 23.45, "p99_ms": 34.56,
+        }],
+        "errors_by_time": [{"start": start.isoformat(), "count": 3}],
+        "exception_groups": [{
+            "exception_type": None, "message": "Błąd", "count": 1,
+            "first_seen": None, "last_seen": None,
+        }],
+        "error_spikes": [{**interval, "count": 3, "baseline": 1.25}],
+        "response_time_spikes": [{
+            **interval, "path": "/żądanie", "p95_ms": 23.45, "baseline_ms": 10.75,
+        }],
+    }
+
+    masked = json.loads(
+        render_json(report, mask_properties={"RequestPath", "Elapsed"})
+    )
+    assert masked["endpoints"] == [{
+        "path": "REDACTED", "request_count": 3, "error_rate": 1.0,
+        "p50_ms": "REDACTED", "p95_ms": "REDACTED", "p99_ms": "REDACTED",
+    }]
+    assert masked["response_time_spikes"] == [{
+        **interval, "path": "REDACTED", "p95_ms": "REDACTED", "baseline_ms": "REDACTED",
+    }]
 
 
 def test_render_markdown_formats_summary_and_endpoint_tables():

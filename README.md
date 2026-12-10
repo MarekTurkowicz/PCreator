@@ -2,7 +2,7 @@
 
 LogLens analizuje logi Serilog w formacie CLEF / compact JSON. Pakiet Pythona
 strumieniowo wczytuje logi, analizuje błędy i czasy odpowiedzi w DuckDB/pandas
-oraz tworzy raporty Markdown, HTML i CSV. Generator przykładowych logów
+oraz tworzy raporty Markdown, HTML, CSV i JSON. Generator przykładowych logów
 korzysta z C# i .NET 8.
 Plan rozwoju: [ROADMAP.md](ROADMAP.md).
 Mapa kodu: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -28,7 +28,9 @@ Po instalacji uruchom `loglens demo`, aby zobaczyć raport Markdown z próbki
 CLEF dołączonej do pakietu. Próbka zawiera jedno nieudane żądanie do
 `/api/orders`. Polecenie działa z dowolnego katalogu i nie wymaga .NET.
 Użyj `loglens demo --out demo.md`, aby zapisać raport do pliku. Rozszerzenia
-`.html` i `.csv` wybierają odpowiednio HTML i CSV.
+`.html`, `.csv` i `.json` wybierają format raportu. Użyj
+`loglens report samples --format json`, aby wypisać pełny raport JSON
+na stdout. Raport zapisuje daty w ISO 8601, a brakujące pomiary jako `null`.
 
 ## Sprawdzenie projektu
 
