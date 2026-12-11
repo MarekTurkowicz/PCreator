@@ -259,6 +259,8 @@ def filter_events(
     min_level: str | None = None,
     context_key: str | None = None,
     context_value: object = None,
+    message_contains: str | None = None,
+    limit: int | None = None,
 ) -> list[LogEvent]:
     """Return events in an inclusive time range, ordered by timestamp.
 
@@ -275,8 +277,13 @@ def filter_events(
     Its JSON value must equal context_value, including its type. A missing
     property never matches, even when the expected value is None (JSON null).
     None as context_key disables this filter; context_value is then ignored.
+    message_contains matches a literal, case-sensitive fragment of the rendered
+    message, falling back to the template when the message is absent.
+    A positive limit caps the number of matches; None leaves it unrestricted.
     The caller retains ownership of the connection.
     """
+    if limit is not None and limit <= 0:
+        raise ValueError("limit must be positive")
     minimum_rank = None
     if min_level is not None:
         if not isinstance(min_level, str) or min_level.lower() not in _LEVEL_RANKS:
@@ -324,8 +331,14 @@ def filter_events(
             context_value, allow_nan=False, separators=(",", ":")
         )
     rows = connection.execute(
-        query, [start, start, end, end, minimum_rank, minimum_rank,
-                context_path, context_path, expected_json]
+        query,
+        [
+            start, start, end, end,
+            minimum_rank, minimum_rank,
+            context_path, context_path, expected_json,
+            message_contains, message_contains,
+            limit,
+        ],
     ).fetchall()
     return [
         LogEvent(

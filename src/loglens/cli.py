@@ -11,6 +11,7 @@ import typer
 from loglens import __version__
 from loglens.clef import iter_log_lines, open_log_file, parse_line, read_files
 from loglens.discovery import find_log_files
+from loglens.models import LogEvent
 
 app = typer.Typer(help="Analyze Serilog CLEF logs.")
 RecursiveOption = Annotated[
@@ -348,6 +349,34 @@ def trace(
         typer.echo(f"Cannot read trace: {error}", err=True)
         raise typer.Exit(code=1) from error
 
+    _show_events(events)
+
+
+@app.command()
+def search(
+    database: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True),
+    ],
+    text: Annotated[str, typer.Argument(help="Literal, case-sensitive message text.")],
+    limit: Annotated[int, typer.Option(min=1, help="Maximum number of results.")] = 100,
+) -> None:
+    """Search log messages in chronological order."""
+    import duckdb
+
+    from loglens.database import filter_events
+
+    try:
+        with duckdb.connect(str(database), read_only=True) as connection:
+            events = filter_events(connection, message_contains=text, limit=limit)
+    except (OSError, duckdb.Error) as error:
+        typer.echo(f"Cannot search events: {error}", err=True)
+        raise typer.Exit(code=1) from error
+
+    _show_events(events)
+
+
+def _show_events(events: list[LogEvent]) -> None:
     if not events:
         typer.echo("No matching events.")
         return

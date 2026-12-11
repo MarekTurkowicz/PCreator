@@ -8,4 +8,7 @@ WHERE (CAST(? AS TIMESTAMPTZ) IS NULL OR timestamp >= CAST(? AS TIMESTAMPTZ))
   ) >= CAST(? AS INTEGER))
   AND (CAST(? AS VARCHAR) IS NULL
        OR json_extract(properties, CAST(? AS VARCHAR)) = CAST(? AS JSON))
-ORDER BY timestamp ASC NULLS LAST;
+  AND (CAST(? AS VARCHAR) IS NULL
+       OR contains(coalesce(message, message_template), CAST(? AS VARCHAR)))
+ORDER BY timestamp ASC NULLS LAST
+LIMIT ?;
