@@ -67,7 +67,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 61. Dodaj opcję `--recursive` do inspect, ingest i report; przetestuj odczyt podkatalogów i kolejność ścieżek.
 - [x] 62. Dodaj raport JSON ze stabilnymi nazwami pól i wartościami null; przetestuj pusty raport i dobór formatu w CLI.
 - [x] 63. Dodaj CLI search filtrujące komunikaty po dosłownym fragmencie tekstu; przetestuj znaki specjalne i limit wyników.
-- [ ] 64. Dodaj do search filtry czasu, poziomu i właściwości kontekstu; przetestuj łączenie filtrów.
+- [x] 64. Dodaj do search filtry czasu, poziomu i właściwości kontekstu; przetestuj łączenie filtrów.
 - [ ] 65. Eksportuj wyniki search jako CLEF ze wszystkimi polami zdarzeń; przetestuj ponowny odczyt eksportu.
 - [ ] 66. Pokaż w CLI historię importu z liczbą zdarzeń na plik; przetestuj ponowny import i bazę ze starszym schematem.
 - [ ] 67. Obliczaj rozkład kodów HTTP według endpointu; przetestuj brakujące i niepoprawne kody.

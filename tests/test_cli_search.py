@@ -10,6 +10,7 @@ pytest.importorskip("typer")
 from typer.testing import CliRunner  # noqa: E402
 
 from loglens.cli import app  # noqa: E402
+from loglens.database import open_database  # noqa: E402
 
 
 def test_search_matches_literal_message_text_before_applying_limit(tmp_path):
@@ -50,3 +51,79 @@ def test_search_matches_literal_message_text_before_applying_limit(tmp_path):
 
     invalid = runner.invoke(app, [*args, "--limit", "0"])
     assert invalid.exit_code == 2, invalid.output
+
+
+def test_search_combines_time_level_context_and_text_before_limit(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    events = [
+        ("2026-01-01T00:00:00Z", "Error", "request too early", 500),
+        ("2026-01-01T00:00:01Z", "Information", "request low level", 500),
+        ("2026-01-01T00:00:01Z", "Error", "request string status", "500"),
+        ("2026-01-01T00:00:01Z", "Error", "unrelated message", 500),
+        ("2026-01-01T00:00:01Z", "Error", "request failed", 500),
+        ("2026-01-01T00:00:02Z", "Fatal", "request fatal", 500),
+        ("2026-01-01T00:00:03Z", "Error", "request too late", 500),
+    ]
+    (logs / "messages.clef").write_text(
+        "".join(
+            json.dumps({"@t": ts, "@l": level, "@m": message, "http.status": status})
+            + "\n"
+            for ts, level, message, status in events
+        ),
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    args = [
+        "search",
+        str(database),
+        "request",
+        "--start",
+        "2026-01-01T01:00:01+01:00",
+        "--end",
+        "2026-01-01T00:00:02Z",
+        "--min-level",
+        "error",
+        "--context-key",
+        "http.status",
+        "--context-value",
+        "500",
+    ]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        "Timestamp\tLevel\tMessage",
+        "2026-01-01T00:00:01+00:00\tError\trequest failed",
+        "2026-01-01T00:00:02+00:00\tFatal\trequest fatal",
+    ]
+
+    limited = runner.invoke(app, [*args, "--limit", "1"])
+    assert limited.exit_code == 0, limited.output
+    assert limited.output.splitlines() == result.output.splitlines()[:2]
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--start", "yesterday"], "Expected an ISO 8601 date or timestamp"),
+        (["--start", "2026-02-01", "--end", "2026-01-01"], "start must be before"),
+        (["--start", "2026-01-01", "--since", "2h"], "cannot be used together"),
+        (["--since", "today"], "since must be a positive integer"),
+        (["--min-level", "unknown"], "must be a standard Serilog level"),
+        (["--context-key", "status"], "must be used together"),
+        (["--context-value", "null"], "must be used together"),
+        (["--context-key", "status", "--context-value", "bad"], "valid JSON"),
+    ],
+)
+def test_search_rejects_invalid_filters(tmp_path, options, message):
+    database = tmp_path / "events.duckdb"
+    with open_database(database):
+        pass
+
+    result = CliRunner().invoke(app, ["search", str(database), "request", *options])
+    assert result.exit_code == 2, result.output
+    assert message in " ".join(result.output.split())

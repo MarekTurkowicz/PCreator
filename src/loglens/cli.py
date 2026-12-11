@@ -1,5 +1,6 @@
 """Command-line entry point for LogLens."""
 
+import json
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from importlib.resources import as_file, files
@@ -131,7 +132,7 @@ def stats(
         typer.echo("No data.")
 
 
-def _parse_compare_timestamp(value: str) -> datetime:
+def _parse_timestamp(value: str) -> datetime:
     try:
         timestamp = datetime.fromisoformat(value)
     except ValueError as error:
@@ -148,16 +149,16 @@ def compare(
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
     baseline_start: Annotated[
-        datetime, typer.Option(parser=_parse_compare_timestamp, help="Baseline start.")
+        datetime, typer.Option(parser=_parse_timestamp, help="Baseline start.")
     ],
     baseline_end: Annotated[
-        datetime, typer.Option(parser=_parse_compare_timestamp, help="Baseline end.")
+        datetime, typer.Option(parser=_parse_timestamp, help="Baseline end.")
     ],
     current_start: Annotated[
-        datetime, typer.Option(parser=_parse_compare_timestamp, help="Current start.")
+        datetime, typer.Option(parser=_parse_timestamp, help="Current start.")
     ],
     current_end: Annotated[
-        datetime, typer.Option(parser=_parse_compare_timestamp, help="Current end.")
+        datetime, typer.Option(parser=_parse_timestamp, help="Current end.")
     ],
 ) -> None:
     """Compare endpoints across two inclusive periods.
@@ -360,15 +361,62 @@ def search(
     ],
     text: Annotated[str, typer.Argument(help="Literal, case-sensitive message text.")],
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of results.")] = 100,
+    start: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 start."),
+    ] = None,
+    end: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
+    ] = None,
+    since: Annotated[
+        str | None, typer.Option(help="Relative start, e.g. 2h. Replaces --start.")
+    ] = None,
+    min_level: Annotated[
+        str | None, typer.Option(help="Minimum Serilog level, e.g. Warning.")
+    ] = None,
+    context_key: Annotated[
+        str | None, typer.Option(help="Exact context property name.")
+    ] = None,
+    context_value: Annotated[
+        str | None, typer.Option(help="Exact context property value as JSON.")
+    ] = None,
 ) -> None:
     """Search log messages in chronological order."""
     import duckdb
 
     from loglens.database import filter_events
 
+    if (context_key is None) != (context_value is None):
+        raise typer.BadParameter(
+            "--context-key and --context-value must be used together."
+        )
+
+    value = None
+    if context_value is not None:
+        try:
+            value = json.loads(context_value)
+            json.dumps(value, allow_nan=False)
+        except ValueError as error:
+            raise typer.BadParameter(
+                "Expected a valid JSON value.", param_hint="--context-value"
+            ) from error
+
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            events = filter_events(connection, message_contains=text, limit=limit)
+            events = filter_events(
+                connection,
+                start=start,
+                end=end,
+                since=since,
+                min_level=min_level,
+                context_key=context_key,
+                context_value=value,
+                message_contains=text,
+                limit=limit,
+            )
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot search events: {error}", err=True)
         raise typer.Exit(code=1) from error
