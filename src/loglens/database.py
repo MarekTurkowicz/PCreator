@@ -429,6 +429,7 @@ def ingest_files(
     sql = files("loglens").joinpath("sql")
     connection.execute(sql.joinpath("ingest_schema.sql").read_text(encoding="utf-8"))
     register = sql.joinpath("register_ingested_file.sql").read_text(encoding="utf-8")
+    record = sql.joinpath("record_import.sql").read_text(encoding="utf-8")
     inserted = 0
     for path in paths:
         signature = _file_signature(path)
@@ -442,6 +443,7 @@ def ingest_files(
             if registered is not None:
                 with closing(read_file(path, strict=False)) as events:
                     count = insert_events(connection, events)
+                connection.execute(record, [str(path), count, digest])
             if _file_signature(path) != signature:
                 raise OSError(f"Log file changed during ingestion: {path}")
         except BaseException:
@@ -450,3 +452,18 @@ def ingest_files(
         connection.commit()
         inserted += count
     return inserted
+
+
+def import_history(
+    connection: duckdb.DuckDBPyConnection,
+) -> list[tuple[datetime | None, str, int | None, str | None]]:
+    """Return imports oldest first, preserving unknowns in digest-only databases."""
+    try:
+        registry = connection.table("ingested_files")
+    except duckdb.CatalogException:
+        return []
+    if "imported_at" not in registry.columns:
+        rows = registry.order("sha256").fetchall()
+        return [(None, digest, None, None) for (digest,) in rows]
+    query = files("loglens").joinpath("sql/import_history.sql")
+    return connection.execute(query.read_text(encoding="utf-8")).fetchall()

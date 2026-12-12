@@ -69,7 +69,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 63. Dodaj CLI search filtrujące komunikaty po dosłownym fragmencie tekstu; przetestuj znaki specjalne i limit wyników.
 - [x] 64. Dodaj do search filtry czasu, poziomu i właściwości kontekstu; przetestuj łączenie filtrów.
 - [x] 65. Eksportuj wyniki search jako CLEF ze wszystkimi polami zdarzeń; przetestuj ponowny odczyt eksportu.
-- [ ] 66. Pokaż w CLI historię importu z liczbą zdarzeń na plik; przetestuj ponowny import i bazę ze starszym schematem.
+- [x] 66. Pokaż w CLI historię importu z liczbą zdarzeń na plik; przetestuj ponowny import i bazę ze starszym schematem.
 - [ ] 67. Obliczaj rozkład kodów HTTP według endpointu; przetestuj brakujące i niepoprawne kody.
 - [ ] 68. Dodaj rozkład kodów HTTP do raportów Markdown i HTML; przetestuj wyświetlanie pustych danych.
 - [ ] 69. Grupuj żądania według metody HTTP i ścieżki na żądanie użytkownika; przetestuj rozróżnienie GET i POST.
