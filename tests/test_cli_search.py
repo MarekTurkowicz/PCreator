@@ -127,3 +127,50 @@ def test_search_rejects_invalid_filters(tmp_path, options, message):
     result = CliRunner().invoke(app, ["search", str(database), "request", *options])
     assert result.exit_code == 2, result.output
     assert message in " ".join(result.output.split())
+
+
+def test_search_exports_matching_events_as_readable_clef(tmp_path):
+    from loglens.clef import parse_line
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    source = logs / "messages.clef"
+    events = [
+        {"@m": "unrelated"},
+        {
+            "@t": "2026-01-01T02:00:00.123456+02:00",
+            "@l": "Error",
+            "@mt": "Błąd {Id}",
+            "@m": "Błąd 42",
+            "@x": "Exception\n  at Example",
+            "Id": 42,
+            "@@m": {"nested": [False, None, "ż"]},
+        },
+        {"@t": "2026-01-02T00:00:00Z", "@mt": "Błąd szablonu"},
+        {"@m": "Błąd poza limitem"},
+    ]
+    lines = [json.dumps(event) for event in events]
+    source.write_text("\n".join(lines), encoding="utf-8")
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    out = tmp_path / "results.clef"
+    args = ["search", str(database), "Błąd", "--limit", "2", "--out"]
+    result = runner.invoke(app, [*args, str(out)])
+    assert result.exit_code == 0, result.output
+    assert result.output == ""
+    exported = out.read_text(encoding="utf-8").splitlines()
+    assert list(map(parse_line, exported)) == list(map(parse_line, lines[1:3]))
+    assert json.loads(exported[0])["@loglens"] == {
+        "source": str(source),
+        "line_number": 2,
+    }
+
+    empty = runner.invoke(app, ["search", str(database), "missing", "--out", str(out)])
+    assert empty.exit_code == 0, empty.output
+    assert out.read_bytes() == b""
+
+    overwrite = runner.invoke(app, [*args, str(database)])
+    assert overwrite.exit_code == 2, overwrite.output

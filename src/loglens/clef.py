@@ -150,3 +150,22 @@ def parse_line(line: str) -> LogEvent:
             if not key.startswith("@") or key.startswith("@@")
         },
     )
+
+
+def format_line(event: LogEvent) -> str:
+    """Encode one CLEF event, keeping its original location outside the context."""
+    data = {
+        ("@" + key if key.startswith("@") else key): value
+        for key, value in event.properties.items()
+    }
+    data["@l"] = event.level
+    data["@mt"] = event.message_template
+    if event.timestamp is not None:
+        data["@t"] = event.timestamp.isoformat()
+    if event.message is not None:
+        data["@m"] = event.message
+    if event.exception is not None:
+        data["@x"] = event.exception
+    if event.source is not None or event.line_number is not None:
+        data["@loglens"] = {"source": event.source, "line_number": event.line_number}
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
