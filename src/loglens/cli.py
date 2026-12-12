@@ -92,6 +92,33 @@ def ingest(
 
 
 @app.command()
+def history(
+    database: Annotated[
+        Path, typer.Argument(exists=True, dir_okay=False, readable=True)
+    ],
+) -> None:
+    """Show imported files and event counts. Dashes mark missing legacy data."""
+    import duckdb
+
+    from loglens.database import import_history
+
+    try:
+        with duckdb.connect(str(database), read_only=True) as connection:
+            rows = import_history(connection)
+    except (OSError, duckdb.Error) as error:
+        typer.echo(f"Cannot read import history: {error}", err=True)
+        raise typer.Exit(code=1) from error
+
+    typer.echo("Imported (UTC)\tSHA-256\tEvents\tFile")
+    for timestamp, digest, count, path in rows:
+        when = timestamp.astimezone(timezone.utc).isoformat() if timestamp else "-"
+        events = count if count is not None else "-"
+        typer.echo(f"{when}\t{digest}\t{events}\t{path or '-'}")
+    if not rows:
+        typer.echo("No data.")
+
+
+@app.command()
 def stats(
     database: Annotated[
         Path,

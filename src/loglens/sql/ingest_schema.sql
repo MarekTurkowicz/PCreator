@@ -1,3 +1,7 @@
 CREATE TABLE IF NOT EXISTS ingested_files (
     sha256 VARCHAR PRIMARY KEY
 );
+
+ALTER TABLE ingested_files ADD COLUMN IF NOT EXISTS imported_at TIMESTAMPTZ;
+ALTER TABLE ingested_files ADD COLUMN IF NOT EXISTS file_path VARCHAR;
+ALTER TABLE ingested_files ADD COLUMN IF NOT EXISTS event_count BIGINT;
