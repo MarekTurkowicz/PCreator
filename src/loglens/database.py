@@ -103,6 +103,20 @@ def count_requests_by_endpoint(
     return connection.execute(query).fetchall()
 
 
+def count_status_codes_by_endpoint(
+    connection: duckdb.DuckDBPyConnection,
+) -> list[tuple[str, int, int]]:
+    """Return (endpoint, HTTP status code, request count) sorted by path and code.
+
+    Count only nonblank string RequestPath values with an integer StatusCode
+    from 100 through 599. Paths retain their original spelling.
+    """
+    query = files("loglens").joinpath(
+        "sql/count_status_codes_by_endpoint.sql"
+    ).read_text(encoding="utf-8")
+    return connection.execute(query).fetchall()
+
+
 def response_time_percentiles_by_endpoint(
     connection: duckdb.DuckDBPyConnection,
 ) -> list[tuple[str, float, float, float]]:
