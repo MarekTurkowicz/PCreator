@@ -133,3 +133,36 @@ def test_invalid_json_raises_decode_error():
 def test_non_object_json_is_rejected(line):
     with pytest.raises(ValueError, match="JSON object"):
         parse_line(line)
+
+
+def test_format_line_round_trips_optional_fields_and_escaped_properties():
+    from loglens.clef import format_line
+
+    event = LogEvent(
+        message_template="Błąd {Id}",
+        exception="Error\n  at Example",
+        properties={"@x": [None, {"Id": 42}], "@loglens": True},
+        source="input.clef",
+        line_number=7,
+    )
+    line = format_line(event)
+    assert len(line.splitlines()) == 1
+    assert json.loads(line)["@loglens"] == {"source": "input.clef", "line_number": 7}
+    assert parse_line(line) == LogEvent(
+        message_template=event.message_template,
+        exception=event.exception,
+        properties=event.properties,
+    )
+
+
+def test_format_line_preserves_timestamp_level_and_rendered_message():
+    from loglens.clef import format_line
+
+    event = LogEvent(
+        timestamp=datetime(2026, 1, 1, 0, 0, 0, 123456, tzinfo=UTC),
+        level="Error",
+        message_template="Błąd {Id}",
+        message="Błąd 42",
+        properties={"Id": 42},
+    )
+    assert parse_line(format_line(event)) == event

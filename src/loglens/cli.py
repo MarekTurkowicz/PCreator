@@ -10,7 +10,13 @@ from typing import Annotated
 import typer
 
 from loglens import __version__
-from loglens.clef import iter_log_lines, open_log_file, parse_line, read_files
+from loglens.clef import (
+    format_line,
+    iter_log_lines,
+    open_log_file,
+    parse_line,
+    read_files,
+)
 from loglens.discovery import find_log_files
 from loglens.models import LogEvent
 
@@ -381,11 +387,17 @@ def search(
     context_value: Annotated[
         str | None, typer.Option(help="Exact context property value as JSON.")
     ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="Write matching events to a CLEF file.")
+    ] = None,
 ) -> None:
     """Search log messages in chronological order."""
     import duckdb
 
     from loglens.database import filter_events
+
+    if out is not None and out.resolve() == database.resolve():
+        raise typer.BadParameter("Cannot overwrite the database.", param_hint="--out")
 
     if (context_key is None) != (context_value is None):
         raise typer.BadParameter(
@@ -421,7 +433,17 @@ def search(
         typer.echo(f"Cannot search events: {error}", err=True)
         raise typer.Exit(code=1) from error
 
-    _show_events(events)
+    if out is None:
+        _show_events(events)
+        return
+
+    from loglens.report import write_report
+
+    try:
+        write_report(out, "".join(format_line(event) + "\n" for event in events))
+    except (OSError, ValueError) as error:
+        typer.echo(f"Cannot export events: {error}", err=True)
+        raise typer.Exit(code=1) from error
 
 
 def _show_events(events: list[LogEvent]) -> None:
