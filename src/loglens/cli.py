@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from importlib.resources import as_file, files
+from math import isfinite
 from pathlib import Path
 from typing import Annotated
 
@@ -198,15 +199,33 @@ def compare(
     current_end: Annotated[
         datetime, typer.Option(parser=_parse_timestamp, help="Current end.")
     ],
+    max_error_increase_pp: Annotated[
+        float | None,
+        typer.Option(
+            min=0, max=100, help="Allowed error rate rise in percentage points."
+        ),
+    ] = None,
+    max_p95_increase_ms: Annotated[
+        float | None, typer.Option(min=0, help="Allowed p95 rise in milliseconds.")
+    ] = None,
 ) -> None:
     """Compare endpoints across two inclusive periods.
 
     Use ISO 8601 dates or timestamps. Dates mean midnight and omitted offsets
-    mean UTC. An increase in error rate or p95 latency flags a regression.
+    mean UTC. By default, flag any error rate or p95 increase and exit 0.
+    With limits, check only the specified metrics and exit 3 after printing
+    the report if any endpoint exceeds a limit.
     """
     import duckdb
 
     from loglens.report import compare_periods
+
+    for option, limit in (
+        ("--max-error-increase-pp", max_error_increase_pp),
+        ("--max-p95-increase-ms", max_p95_increase_ms),
+    ):
+        if limit is not None and not isfinite(limit):
+            raise typer.BadParameter("Expected a finite number.", param_hint=option)
 
     for start_option, start, end in (
         ("--baseline-start", baseline_start, baseline_end),
@@ -234,19 +253,23 @@ def compare(
         typer.echo("No endpoints in either period.")
         return
 
+    ci = max_error_increase_pp is not None or max_p95_increase_ms is not None
+    error_limit = (
+        max_error_increase_pp / 100 if max_error_increase_pp is not None else None
+    )
+    if not ci:
+        error_limit = max_p95_increase_ms = 0.0
+    regressed = False
     typer.echo("Endpoint\tStatus\tMetric\tBaseline\tCurrent\tChange\tChange (%)")
     for endpoint in comparison.endpoints:
         if not endpoint.request_count.baseline:
             status = "New"
         elif not endpoint.request_count.current:
             status = "Removed"
-        elif any(
-            change is not None and change > 0
-            for change in (
-                endpoint.error_rate.absolute_change,
-                endpoint.p95_ms.absolute_change,
-            )
-        ):
+        elif endpoint.error_rate.increase_exceeds(
+            error_limit
+        ) or endpoint.p95_ms.increase_exceeds(max_p95_increase_ms):
+            regressed = True
             status = "Regressed"
         else:
             status = "No regression"
@@ -275,6 +298,9 @@ def compare(
                 f"{endpoint.path}\t{status}\t{label}\t{baseline}\t{current}"
                 f"\t{difference}\t{percent}"
             )
+
+    if ci and regressed:
+        raise typer.Exit(code=3)
 
 
 @app.command()

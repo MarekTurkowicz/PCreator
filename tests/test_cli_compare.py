@@ -81,3 +81,46 @@ def test_compare_rejects_invalid_current_start(tmp_path, start, message):
 
     assert result.exit_code == 2
     assert message in result.output
+
+
+@pytest.mark.parametrize(
+    ("options", "code"),
+    [
+        (["--max-error-increase-pp", "10"], 0),
+        (["--max-error-increase-pp", "9.99"], 3),
+        (["--max-p95-increase-ms", "5"], 0),
+        (["--max-p95-increase-ms", "5.01"], 0),
+        (["--max-p95-increase-ms", "0"], 3),
+        (["--max-error-increase-pp", "10", "--max-p95-increase-ms", "4.99"], 3),
+    ],
+)
+def test_compare_ci_limits(tmp_path, options, code):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "http.clef").write_text(
+        "".join(
+            f'{{"@t":"2026-01-0{day}T12:00:00Z","RequestPath":"/api",'
+            f'"Elapsed":{elapsed},"@l":"{level}"}}\n'
+            for day, elapsed, errors in [(1, 10, 3), (2, 15, 4)]
+            for level in ["Error"] * errors + ["Information"] * (10 - errors)
+        ),
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "events.duckdb")
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(logs), database]).exit_code == 0
+    result = runner.invoke(app, ["compare", database, *PERIODS, *options])
+
+    assert result.exit_code == code, result.output
+    status = "Regressed" if code else "No regression"
+    assert f"/api\t{status}\tp99 (ms)" in result.output
+
+
+@pytest.mark.parametrize("value", ["-1", "nan", "inf"])
+def test_compare_rejects_invalid_limit(tmp_path, value):
+    database = tmp_path / "empty.duckdb"
+    open_database(database).close()
+    result = CliRunner().invoke(
+        app, ["compare", str(database), *PERIODS, "--max-p95-increase-ms", value]
+    )
+    assert result.exit_code == 2
