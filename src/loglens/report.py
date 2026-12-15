@@ -63,6 +63,7 @@ class Report:
     exception_groups: tuple[ExceptionGroupSummary, ...]
     error_spikes: tuple[tuple[datetime, int, float], ...] = ()
     response_time_spikes: tuple[tuple[datetime, str, float, float], ...] = ()
+    status_codes: tuple[tuple[str, int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -239,6 +240,7 @@ def _summarize(
     from loglens.database import (
         count_errors_by_time,
         count_events_by_level,
+        count_status_codes_by_endpoint,
         detect_error_spikes,
         detect_response_time_spikes,
     )
@@ -248,6 +250,7 @@ def _summarize(
         total_events=sum(count for _, count in level_counts),
         level_counts=level_counts,
         endpoints=_summarize_endpoints(connection),
+        status_codes=tuple(count_status_codes_by_endpoint(connection)),
         errors_by_time=tuple(count_errors_by_time(connection, fill_gaps=True)),
         exception_groups=exception_groups,
         error_spikes=tuple(
@@ -273,6 +276,20 @@ def _anomaly_interval(start: datetime) -> tuple[str, str]:
 
 def _mask_property[T](value: T, name: str, mask_properties: Collection[str]) -> T | str:
     return "REDACTED" if name in mask_properties else value
+
+
+_STATUS_HEADERS = ("Endpoint", "Status code", "Requests")
+
+
+def _status_rows(
+    report: Report, mask_properties: Collection[str],
+) -> Iterable[tuple[str, str, str]]:
+    for path, code, count in report.status_codes:
+        yield (
+            _mask_property(path, "RequestPath", mask_properties),
+            str(_mask_property(code, "StatusCode", mask_properties)),
+            str(count),
+        )
 
 
 def _anomaly_tables(
@@ -343,6 +360,15 @@ def render_markdown(report: Report, *, mask_properties: Collection[str] = ()) ->
             )
     else:
         lines.append("No endpoint data.")
+
+    lines.extend(["", "## HTTP status codes", ""])
+    if report.status_codes:
+        lines.append("| " + " | ".join(_STATUS_HEADERS) + " |")
+        lines.append("| --- | ---: | ---: |")
+        for path, code, count in _status_rows(report, mask_properties):
+            lines.append(f"| {_escape_markdown_cell(path)} | {code} | {count} |")
+    else:
+        lines.append("No HTTP status codes.")
 
     lines.extend(["", "## Anomalies"])
     if not report.error_spikes and not report.response_time_spikes:
@@ -493,6 +519,13 @@ def render_html(report: Report, *, mask_properties: Collection[str] = ()) -> str
         lines.extend(_html_table(headers, endpoint_rows))
     else:
         lines.append("<p>No endpoint data.</p>")
+
+    lines.append("<h2>HTTP status codes</h2>")
+    if report.status_codes:
+        rows = _status_rows(report, mask_properties)
+        lines.extend(_html_table(_STATUS_HEADERS, rows))
+    else:
+        lines.append("<p>No HTTP status codes.</p>")
 
     lines.append("<h2>Anomalies</h2>")
     if not report.error_spikes and not report.response_time_spikes:

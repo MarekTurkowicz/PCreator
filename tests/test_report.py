@@ -365,6 +365,37 @@ def test_render_json_names_fields_and_preserves_values():
     }]
 
 
+def test_http_status_codes_in_reports(report_data):
+    from loglens.database import insert_events
+
+    connection, start, end = report_data
+    insert_events(connection, [
+        LogEvent(time, properties={"RequestPath": "/a|<b>", "StatusCode": code})
+        for time, code in [
+            (start, 503), (start, 200), (end, 200), (end + timedelta(seconds=1), 503)
+        ]
+    ])
+    report = build_report(connection, start=start, end=end)
+
+    assert report.status_codes == (("/a|<b>", 200, 2), ("/a|<b>", 503, 1))
+
+
+def test_render_http_status_codes():
+    report = Report(
+        3, (), (), (), (), status_codes=(("/a|<b>", 200, 2), ("/a|<b>", 503, 1))
+    )
+    markdown = render_markdown(report)
+    assert r"| /a\|\<b\> | 200 | 2 |" in markdown
+    assert r"| /a\|\<b\> | 503 | 1 |" in markdown
+    html = render_html(report)
+    assert "<td>/a|&lt;b&gt;</td><td>200</td><td>2</td>" in html
+    assert "<td>/a|&lt;b&gt;</td><td>503</td><td>1</td>" in html
+    for render in (render_markdown, render_html):
+        masked = render(report, mask_properties={"RequestPath", "StatusCode"})
+        assert "/a|" not in masked and "/a\\" not in masked
+        assert "503" not in masked
+
+
 def test_render_markdown_formats_summary_and_endpoint_tables():
     report = Report(
         total_events=4,
@@ -392,6 +423,7 @@ def test_render_markdown_formats_summary_and_endpoint_tables():
         "| --- | ---: | ---: | ---: | ---: | ---: |\n"
         "| /api | 2 | 50.00% | 10.00 | 10.00 | 10.00 |\n"
         "| /missing-duration | 1 | 0.00% | - | - | - |\n\n"
+        "## HTTP status codes\n\nNo HTTP status codes.\n\n"
         "## Anomalies\n\n"
         "No anomalies.\n"
     )
@@ -412,6 +444,7 @@ def test_render_markdown_describes_empty_data():
 
     assert "Total events: 0\n\nNo events.\n" in markdown
     assert "## Endpoints\n\nNo endpoint data.\n" in markdown
+    assert "## HTTP status codes\n\nNo HTTP status codes.\n" in markdown
     assert markdown.endswith("## Anomalies\n\nNo anomalies.\n")
 
 
@@ -476,5 +509,6 @@ def test_render_html_describes_empty_data():
     assert "<p>Total events: 0</p>" in html
     assert "<p>No events.</p>" in html
     assert "<p>No endpoint data.</p>" in html
+    assert "<h2>HTTP status codes</h2>\n<p>No HTTP status codes.</p>" in html
     assert "<h2>Anomalies</h2>\n<p>No anomalies.</p>" in html
     assert "<table>" not in html
