@@ -124,6 +124,9 @@ def stats(
         Path,
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
+    by_method: Annotated[
+        bool, typer.Option("--by-method", help="Group by HTTP method and request path.")
+    ] = False,
 ) -> None:
     """Show level counts and endpoint statistics from an ingested DuckDB file."""
     import duckdb
@@ -137,10 +140,12 @@ def stats(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             levels = count_events_by_level(connection)
-            endpoints = count_requests_by_endpoint(connection)
+            endpoints = count_requests_by_endpoint(connection, by_method=by_method)
             durations = {
                 path: values
-                for path, *values in response_time_percentiles_by_endpoint(connection)
+                for path, *values in response_time_percentiles_by_endpoint(
+                    connection, by_method=by_method
+                )
             }
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read statistics: {error}", err=True)

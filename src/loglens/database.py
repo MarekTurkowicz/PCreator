@@ -86,8 +86,19 @@ def count_events_by_level(
     return connection.execute(query).fetchall()
 
 
+def _request_query(filename: str) -> str:
+    """Share path validation and optional method labels across request metrics."""
+    sql = files("loglens").joinpath("sql")
+    return (
+        sql.joinpath("request_endpoints.sql").read_text(encoding="utf-8")
+        + sql.joinpath(filename).read_text(encoding="utf-8")
+    )
+
+
 def count_requests_by_endpoint(
     connection: duckdb.DuckDBPyConnection,
+    *,
+    by_method: bool = False,
 ) -> list[tuple[str, int, float]]:
     """Return (endpoint, request count, error fraction) sorted by endpoint.
 
@@ -96,11 +107,10 @@ def count_requests_by_endpoint(
     Error and Fatal events count as errors; the fraction is between 0 and 1.
     Missing or invalid paths are ignored and empty input yields no rows.
     The caller retains ownership of the connection.
+    With by_method, prefix paths with the method or ? for missing or invalid methods.
     """
-    query = files("loglens").joinpath("sql/count_requests_by_endpoint.sql").read_text(
-        encoding="utf-8"
-    )
-    return connection.execute(query).fetchall()
+    query = _request_query("count_requests_by_endpoint.sql")
+    return connection.execute(query, [by_method]).fetchall()
 
 
 def count_status_codes_by_endpoint(
@@ -119,6 +129,8 @@ def count_status_codes_by_endpoint(
 
 def response_time_percentiles_by_endpoint(
     connection: duckdb.DuckDBPyConnection,
+    *,
+    by_method: bool = False,
 ) -> list[tuple[str, float, float, float]]:
     """Return (endpoint, p50, p95, p99) durations in milliseconds, sorted by path.
 
@@ -127,11 +139,10 @@ def response_time_percentiles_by_endpoint(
     values contribute; booleans and numeric strings are ignored. Paths retain
     their original spelling. Endpoints without valid durations are omitted,
     and empty input yields no rows. The caller owns the connection.
+    With by_method, prefix paths with the method or ? for missing or invalid methods.
     """
-    query = files("loglens").joinpath(
-        "sql/response_time_percentiles_by_endpoint.sql"
-    ).read_text(encoding="utf-8")
-    return connection.execute(query).fetchall()
+    query = _request_query("response_time_percentiles_by_endpoint.sql")
+    return connection.execute(query, [by_method]).fetchall()
 
 
 def count_errors_by_time(
