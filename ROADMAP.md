@@ -73,4 +73,4 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 67. Obliczaj rozkład kodów HTTP według endpointu; przetestuj brakujące i niepoprawne kody.
 - [x] 68. Dodaj rozkład kodów HTTP do raportów Markdown i HTML; przetestuj wyświetlanie pustych danych.
 - [x] 69. Grupuj żądania według metody HTTP i ścieżki na żądanie użytkownika; przetestuj rozróżnienie GET i POST.
-- [ ] 70. Dodaj do compare opcjonalne progi regresji i kod zakończenia dla CI; przetestuj wartości graniczne.
+- [x] 70. Dodaj do compare opcjonalne progi regresji i kod zakończenia dla CI; przetestuj wartości graniczne.

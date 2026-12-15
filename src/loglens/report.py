@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html import escape
 from io import StringIO
+from math import isclose
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING
@@ -79,6 +80,16 @@ class MetricChange:
         if self.baseline is None or self.current is None:
             return None
         return self.current - self.baseline
+
+    def increase_exceeds(self, limit: float | None) -> bool:
+        """Ignore disabled limits, missing data and roundoff at the boundary."""
+        change = self.absolute_change
+        return (
+            limit is not None
+            and change is not None
+            and change > limit
+            and not isclose(change, limit, rel_tol=1e-12)
+        )
 
     @property
     def percent_change(self) -> float | None:
