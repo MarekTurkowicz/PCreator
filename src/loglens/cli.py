@@ -426,6 +426,10 @@ def search(
     text: Annotated[
         str, typer.Argument(help="Literal message text (case-sensitive by default).")
     ],
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="Exact source path recorded at ingest.")
+    ] = None,
     ignore_case: Annotated[
         bool, typer.Option("--ignore-case", help="Ignore case in message text.")
     ] = False,
@@ -489,6 +493,7 @@ def search(
                 context_value=value,
                 message_contains=text,
                 ignore_case=ignore_case,
+                source=source,
                 limit=limit,
             )
     except ValueError as error:
