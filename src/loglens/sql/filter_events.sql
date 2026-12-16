@@ -13,5 +13,6 @@ WHERE (CAST(? AS TIMESTAMPTZ) IS NULL OR timestamp >= CAST(? AS TIMESTAMPTZ))
                THEN contains(lower(coalesce(message, message_template)), lower(CAST(? AS VARCHAR)))
                ELSE contains(coalesce(message, message_template), CAST(? AS VARCHAR))
           END)
+  AND (CAST(? AS VARCHAR) IS NULL OR source = CAST(? AS VARCHAR))
 ORDER BY timestamp ASC NULLS LAST
 LIMIT ?;

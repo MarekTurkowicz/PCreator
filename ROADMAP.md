@@ -75,7 +75,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 69. Grupuj żądania według metody HTTP i ścieżki na żądanie użytkownika; przetestuj rozróżnienie GET i POST.
 - [x] 70. Dodaj do compare opcjonalne progi regresji i kod zakończenia dla CI; przetestuj wartości graniczne.
 - [x] 71. Dodaj do search opcję `--ignore-case` i przetestuj polskie litery oraz dosłowne dopasowanie znaków specjalnych.
-- [ ] 72. Dodaj do search filtr po ścieżce pliku źródłowego i sprawdź rozróżnianie plików o tej samej nazwie.
+- [x] 72. Dodaj do search filtr po ścieżce pliku źródłowego i sprawdź rozróżnianie plików o tej samej nazwie.
 - [ ] 73. Pokaż opcjonalnie w search plik i numer linii zdarzenia oraz przetestuj brak metadanych.
 - [ ] 74. Dodaj do search tryb zliczania wszystkich dopasowań i sprawdź wynik dla pustej bazy.
 - [ ] 75. Dodaj filtrowanie wyjątków po typie w errors i przetestuj typy o podobnych nazwach.

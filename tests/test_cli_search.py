@@ -200,3 +200,30 @@ def test_search_ignore_case_matches_literal_polish_text(tmp_path):
     assert "BŁĄD %_ szablon" in result.output
     assert "Błąd %_ komunikat" in result.output
     assert "BŁĄD abc" not in result.output
+
+
+def test_search_distinguishes_same_filename_by_source_path(tmp_path):
+    logs = tmp_path / "logs"
+    for index, folder in enumerate(("first", "O'Reilly")):
+        directory = logs / folder
+        directory.mkdir(parents=True)
+        event = {"@t": f"2026-01-01T00:00:0{index}Z", "@m": f"Found in {folder}"}
+        (directory / "app.clef").write_text(json.dumps(event) + "\n", encoding="utf-8")
+
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database), "--recursive"])
+    assert ingest.exit_code == 0, ingest.output
+
+    args = ["search", str(database), "Found", "--source"]
+    for folder in ("first", "O'Reilly"):
+        source = logs / folder / "app.clef"
+        result = runner.invoke(app, [*args, str(source)])
+        assert result.exit_code == 0, result.output
+        assert [line.split("\t")[-1] for line in result.output.splitlines()[1:]] == [
+            f"Found in {folder}"
+        ]
+
+    basename = runner.invoke(app, [*args, "app.clef"])
+    assert basename.exit_code == 0, basename.output
+    assert basename.output == "No matching events.\n"
