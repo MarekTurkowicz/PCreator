@@ -74,3 +74,13 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 68. Dodaj rozkład kodów HTTP do raportów Markdown i HTML; przetestuj wyświetlanie pustych danych.
 - [x] 69. Grupuj żądania według metody HTTP i ścieżki na żądanie użytkownika; przetestuj rozróżnienie GET i POST.
 - [x] 70. Dodaj do compare opcjonalne progi regresji i kod zakończenia dla CI; przetestuj wartości graniczne.
+- [x] 71. Dodaj do search opcję `--ignore-case` i przetestuj polskie litery oraz dosłowne dopasowanie znaków specjalnych.
+- [ ] 72. Dodaj do search filtr po ścieżce pliku źródłowego i sprawdź rozróżnianie plików o tej samej nazwie.
+- [ ] 73. Pokaż opcjonalnie w search plik i numer linii zdarzenia oraz przetestuj brak metadanych.
+- [ ] 74. Dodaj do search tryb zliczania wszystkich dopasowań i sprawdź wynik dla pustej bazy.
+- [ ] 75. Dodaj filtrowanie wyjątków po typie w errors i przetestuj typy o podobnych nazwach.
+- [ ] 76. Pozwól ograniczyć errors do przedziału czasu i sprawdź wpływ na ranking grup.
+- [ ] 77. Dodaj do stats zestawienie klas odpowiedzi HTTP od 1xx do 5xx i przetestuj granice klas.
+- [ ] 78. Dodaj polecenie slowest pokazujące najwolniejsze żądania HTTP i przetestuj remisy oraz brak czasu odpowiedzi.
+- [ ] 79. Dodaj do slowest filtr ścieżki i minimalnego czasu odpowiedzi oraz przetestuj łączenie filtrów.
+- [ ] 80. Dodaj eksport wyników slowest do CSV i przetestuj cytowanie pól oraz pusty wynik.

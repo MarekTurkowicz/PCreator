@@ -285,6 +285,7 @@ def filter_events(
     context_key: str | None = None,
     context_value: object = None,
     message_contains: str | None = None,
+    ignore_case: bool = False,
     limit: int | None = None,
 ) -> list[LogEvent]:
     """Return events in an inclusive time range, ordered by timestamp.
@@ -302,8 +303,9 @@ def filter_events(
     Its JSON value must equal context_value, including its type. A missing
     property never matches, even when the expected value is None (JSON null).
     None as context_key disables this filter; context_value is then ignored.
-    message_contains matches a literal, case-sensitive fragment of the rendered
+    message_contains matches a literal fragment of the rendered
     message, falling back to the template when the message is absent.
+    Set ignore_case to compare lowercase message text and fragment.
     A positive limit caps the number of matches; None leaves it unrestricted.
     The caller retains ownership of the connection.
     """
@@ -361,7 +363,7 @@ def filter_events(
             start, start, end, end,
             minimum_rank, minimum_rank,
             context_path, context_path, expected_json,
-            message_contains, message_contains,
+            message_contains, ignore_case, message_contains, message_contains,
             limit,
         ],
     ).fetchall()

@@ -174,3 +174,29 @@ def test_search_exports_matching_events_as_readable_clef(tmp_path):
 
     overwrite = runner.invoke(app, [*args, str(database)])
     assert overwrite.exit_code == 2, overwrite.output
+
+
+def test_search_ignore_case_matches_literal_polish_text(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "events.clef").write_text(
+        '{"@m":"BŁĄD abc"}\n'
+        '{"@mt":"BŁĄD %_ szablon"}\n'
+        '{"@m":"Błąd %_ komunikat"}\n',
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    args = ["search", str(database), "błąd %_"]
+    exact = runner.invoke(app, args)
+    assert exact.exit_code == 0, exact.output
+    assert exact.output == "No matching events.\n"
+
+    result = runner.invoke(app, [*args, "--ignore-case"])
+    assert result.exit_code == 0, result.output
+    assert "BŁĄD %_ szablon" in result.output
+    assert "Błąd %_ komunikat" in result.output
+    assert "BŁĄD abc" not in result.output

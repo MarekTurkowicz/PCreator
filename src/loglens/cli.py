@@ -423,7 +423,12 @@ def search(
         Path,
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
-    text: Annotated[str, typer.Argument(help="Literal, case-sensitive message text.")],
+    text: Annotated[
+        str, typer.Argument(help="Literal message text (case-sensitive by default).")
+    ],
+    ignore_case: Annotated[
+        bool, typer.Option("--ignore-case", help="Ignore case in message text.")
+    ] = False,
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of results.")] = 100,
     start: Annotated[
         datetime | None,
@@ -483,6 +488,7 @@ def search(
                 context_key=context_key,
                 context_value=value,
                 message_contains=text,
+                ignore_case=ignore_case,
                 limit=limit,
             )
     except ValueError as error:
