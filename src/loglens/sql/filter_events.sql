@@ -9,6 +9,9 @@ WHERE (CAST(? AS TIMESTAMPTZ) IS NULL OR timestamp >= CAST(? AS TIMESTAMPTZ))
   AND (CAST(? AS VARCHAR) IS NULL
        OR json_extract(properties, CAST(? AS VARCHAR)) = CAST(? AS JSON))
   AND (CAST(? AS VARCHAR) IS NULL
-       OR contains(coalesce(message, message_template), CAST(? AS VARCHAR)))
+       OR CASE WHEN CAST(? AS BOOLEAN)
+               THEN contains(lower(coalesce(message, message_template)), lower(CAST(? AS VARCHAR)))
+               ELSE contains(coalesce(message, message_template), CAST(? AS VARCHAR))
+          END)
 ORDER BY timestamp ASC NULLS LAST
 LIMIT ?;
