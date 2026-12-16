@@ -254,3 +254,48 @@ def test_search_shows_optional_source_columns(tmp_path, source, line_number, loc
         "Timestamp\tLevel\tMessage\tSource\tLine",
         f"-\tInformation\tFound\t{location}",
     ]
+
+
+def test_search_count_empty_database(tmp_path):
+    database = tmp_path / "empty.duckdb"
+    with open_database(database):
+        pass
+
+    result = CliRunner().invoke(app, ["search", str(database), "missing", "--count"])
+    assert result.exit_code == 0, result.output
+    assert result.output == "0\n"
+
+
+def test_search_count_filters_events_before_ignoring_limit(tmp_path):
+    database = tmp_path / "events.duckdb"
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "messages.clef").write_text(
+        '{"@m":"error error","@l":"Warning"}\n'
+        '{"@mt":"ERROR","@l":"Error"}\n'
+        '{"@m":"error"}\n'
+        '{"@m":"other","@l":"Fatal"}\n',
+        encoding="utf-8",
+    )
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    result = runner.invoke(app, [
+        "search", str(database), "error", "--count", "--limit", "1",
+        "--ignore-case", "--min-level", "Warning",
+    ])
+    assert result.exit_code == 0, result.output
+    assert result.output == "2\n"
+
+
+def test_search_count_rejects_clef_export(tmp_path):
+    database = tmp_path / "empty.duckdb"
+    with open_database(database):
+        pass
+    out = tmp_path / "matches.clef"
+    result = CliRunner().invoke(
+        app, ["search", str(database), "text", "--count", "--out", str(out)]
+    )
+    assert result.exit_code == 2
+    assert not out.exists()

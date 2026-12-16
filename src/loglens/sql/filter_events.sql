@@ -1,3 +1,4 @@
+WITH filtered AS (
 SELECT timestamp, level, message_template, message, exception,
        properties, source, line_number
 FROM events
@@ -14,5 +15,4 @@ WHERE (CAST(? AS TIMESTAMPTZ) IS NULL OR timestamp >= CAST(? AS TIMESTAMPTZ))
                ELSE contains(coalesce(message, message_template), CAST(? AS VARCHAR))
           END)
   AND (CAST(? AS VARCHAR) IS NULL OR source = CAST(? AS VARCHAR))
-ORDER BY timestamp ASC NULLS LAST
-LIMIT ?;
+)

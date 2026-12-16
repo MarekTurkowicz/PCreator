@@ -430,6 +430,9 @@ def search(
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest.")
     ] = None,
+    count: Annotated[
+        bool, typer.Option("--count", help="Count all matches, ignoring --limit.")
+    ] = False,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
@@ -466,6 +469,9 @@ def search(
 
     from loglens.database import filter_events
 
+    if count and out is not None:
+        raise typer.BadParameter("--count and --out cannot be used together.")
+
     if out is not None and out.resolve() == database.resolve():
         raise typer.BadParameter("Cannot overwrite the database.", param_hint="--out")
 
@@ -498,12 +504,17 @@ def search(
                 ignore_case=ignore_case,
                 source=source,
                 limit=limit,
+                count_only=count,
             )
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot search events: {error}", err=True)
         raise typer.Exit(code=1) from error
+
+    if isinstance(events, int):
+        typer.echo(events)
+        return
 
     if out is None:
         _show_events(events, show_source=show_source)

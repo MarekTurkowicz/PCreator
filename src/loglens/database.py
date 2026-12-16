@@ -288,7 +288,8 @@ def filter_events(
     ignore_case: bool = False,
     source: str | None = None,
     limit: int | None = None,
-) -> list[LogEvent]:
+    count_only: bool = False,
+) -> list[LogEvent] | int:
     """Return events in an inclusive time range, ordered by timestamp.
 
     Either bound may be omitted. Naive bounds mean UTC, like CLEF timestamps.
@@ -308,6 +309,7 @@ def filter_events(
     message, falling back to the template when the message is absent.
     Set ignore_case to compare lowercase message text and fragment.
     Set source to match the exact path recorded during ingestion.
+    Set count_only to count all matching events before applying the limit.
     A positive limit caps the number of matches; None leaves it unrestricted.
     The caller retains ownership of the connection.
     """
@@ -359,17 +361,21 @@ def filter_events(
         expected_json = json.dumps(
             context_value, allow_nan=False, separators=(",", ":")
         )
-    rows = connection.execute(
-        query,
-        [
-            start, start, end, end,
-            minimum_rank, minimum_rank,
-            context_path, context_path, expected_json,
-            message_contains, ignore_case, message_contains, message_contains,
-            source, source,
-            limit,
-        ],
-    ).fetchall()
+    params = [
+        start, start, end, end,
+        minimum_rank, minimum_rank,
+        context_path, context_path, expected_json,
+        message_contains, ignore_case, message_contains, message_contains,
+        source, source,
+    ]
+    if count_only:
+        count_query = files("loglens").joinpath("sql/count_filtered_events.sql")
+        query += count_query.read_text(encoding="utf-8")
+        return connection.execute(query, params).fetchone()[0]
+
+    list_query = files("loglens").joinpath("sql/list_filtered_events.sql")
+    query += list_query.read_text(encoding="utf-8")
+    rows = connection.execute(query, [*params, limit]).fetchall()
     return [
         LogEvent(
             timestamp=row[0].astimezone(timezone.utc) if row[0] is not None else None,
