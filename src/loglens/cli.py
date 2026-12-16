@@ -430,6 +430,9 @@ def search(
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest.")
     ] = None,
+    show_source: Annotated[
+        bool, typer.Option("--show-source", help="Show source path and line number.")
+    ] = False,
     ignore_case: Annotated[
         bool, typer.Option("--ignore-case", help="Ignore case in message text.")
     ] = False,
@@ -503,7 +506,7 @@ def search(
         raise typer.Exit(code=1) from error
 
     if out is None:
-        _show_events(events)
+        _show_events(events, show_source=show_source)
         return
 
     from loglens.report import write_report
@@ -515,16 +518,23 @@ def search(
         raise typer.Exit(code=1) from error
 
 
-def _show_events(events: list[LogEvent]) -> None:
+def _show_events(events: list[LogEvent], *, show_source: bool = False) -> None:
     if not events:
         typer.echo("No matching events.")
         return
 
-    typer.echo("Timestamp\tLevel\tMessage")
+    header = "Timestamp\tLevel\tMessage"
+    if show_source:
+        header += "\tSource\tLine"
+    typer.echo(header)
     for event in events:
         timestamp = event.timestamp.isoformat() if event.timestamp is not None else "-"
         message = event.message if event.message is not None else event.message_template
-        typer.echo(f"{timestamp}\t{event.level}\t{message}")
+        row = f"{timestamp}\t{event.level}\t{message}"
+        if show_source:
+            line = event.line_number if event.line_number is not None else "-"
+            row += f"\t{event.source or '-'}\t{line}"
+        typer.echo(row)
 
 
 class ReportFormat(str, Enum):
