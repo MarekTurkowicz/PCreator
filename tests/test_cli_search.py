@@ -227,3 +227,30 @@ def test_search_distinguishes_same_filename_by_source_path(tmp_path):
     basename = runner.invoke(app, [*args, "app.clef"])
     assert basename.exit_code == 0, basename.output
     assert basename.output == "No matching events.\n"
+
+
+@pytest.mark.parametrize(
+    ("source", "line_number", "location"),
+    [
+        ("logs/app.clef", 7, "logs/app.clef\t7"),
+        ("logs/app.clef", None, "logs/app.clef\t-"),
+        (None, 7, "-\t7"),
+        (None, None, "-\t-"),
+    ],
+)
+def test_search_shows_optional_source_columns(tmp_path, source, line_number, location):
+    from loglens.database import insert_events
+    from loglens.models import LogEvent
+
+    database = tmp_path / "events.duckdb"
+    event = LogEvent(message="Found", source=source, line_number=line_number)
+    with open_database(database) as connection:
+        insert_events(connection, [event])
+
+    args = ["search", str(database), "Found", "--show-source"]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        "Timestamp\tLevel\tMessage\tSource\tLine",
+        f"-\tInformation\tFound\t{location}",
+    ]
