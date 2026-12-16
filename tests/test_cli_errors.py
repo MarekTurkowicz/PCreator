@@ -66,3 +66,27 @@ def test_errors_rejects_nonpositive_limit(tmp_path):
     assert result.exit_code == 2, result.output
     output = re.sub(r"\x1b\[[0-9;]*m", "", result.output)
     assert "--limit" in output
+
+
+def test_errors_matches_exact_outer_type_before_limit(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "errors.clef").write_text(
+        '{"@x":"App.ErrorExtended: Frequent"}\n' * 2
+        + '{"@x":"Other.App.Error: Different namespace"}\n'
+        '{"@x":"App.error: Different case"}\n'
+        '{"@x":"App.Error: Selected"}\n',
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(logs), str(database)]).exit_code == 0
+
+    args = ["errors", str(database), "--type"]
+    result = runner.invoke(app, [*args, "App.Error", "--limit", "1"])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith("App.Error: Selected\nOccurrences: 1\n")
+
+    result = runner.invoke(app, [*args, "Error"])
+    assert result.exit_code == 0, result.output
+    assert result.output == "No exceptions.\n"

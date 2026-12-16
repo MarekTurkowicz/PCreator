@@ -155,3 +155,18 @@ def test_rank_exception_groups_by_count_with_chronological_bounds():
 
 def test_rank_exception_groups_without_exceptions():
     assert rank_exception_groups([LogEvent()]) == []
+
+
+def test_group_exceptions_filters_by_exact_outer_type():
+    selected = LogEvent(exception="App.Error: Selected")
+    events = [
+        selected,
+        LogEvent(exception="App.ErrorExtended: Similar"),
+        LogEvent(exception="Other.App.Error: Similar"),
+        LogEvent(exception="App.error: Similar"),
+        LogEvent(exception="Outer: Failed\n ---> App.Error: Inner"),
+    ]
+
+    assert group_exceptions(events, exception_type="App.Error") == {
+        ("App.Error", "Selected"): [selected]
+    }

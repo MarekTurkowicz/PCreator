@@ -72,7 +72,7 @@ def normalize_exception_message(message: str) -> str:
 
 
 def group_exceptions(
-    events: Iterable[LogEvent],
+    events: Iterable[LogEvent], *, exception_type: str | None = None,
 ) -> dict[ExceptionSignature, list[LogEvent]]:
     """Group events by outer exception type and normalized message.
 
@@ -82,6 +82,8 @@ def group_exceptions(
     for event in events:
         details = extract_exception(event)
         if details.message is None:
+            continue
+        if exception_type is not None and details.exception_type != exception_type:
             continue
         signature = (
             details.exception_type,
