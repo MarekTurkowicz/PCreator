@@ -366,6 +366,14 @@ def errors(
     exception_type: Annotated[
         str | None, typer.Option("--type", help="Match the exact outer exception type.")
     ] = None,
+    start: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 start."),
+    ] = None,
+    end: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
+    ] = None,
 ) -> None:
     """Show the most frequent exception groups and an example per group."""
     import duckdb
@@ -376,8 +384,11 @@ def errors(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             groups = group_exceptions(
-                filter_events(connection), exception_type=exception_type
+                filter_events(connection, start=start, end=end),
+                exception_type=exception_type,
             )
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read exceptions: {error}", err=True)
         raise typer.Exit(code=1) from error
