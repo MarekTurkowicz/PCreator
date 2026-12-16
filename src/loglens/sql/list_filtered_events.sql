@@ -1,0 +1,3 @@
+SELECT * FROM filtered
+ORDER BY timestamp ASC NULLS LAST
+LIMIT ?;

@@ -77,7 +77,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 71. Dodaj do search opcję `--ignore-case` i przetestuj polskie litery oraz dosłowne dopasowanie znaków specjalnych.
 - [x] 72. Dodaj do search filtr po ścieżce pliku źródłowego i sprawdź rozróżnianie plików o tej samej nazwie.
 - [x] 73. Pokaż opcjonalnie w search plik i numer linii zdarzenia oraz przetestuj brak metadanych.
-- [ ] 74. Dodaj do search tryb zliczania wszystkich dopasowań i sprawdź wynik dla pustej bazy.
+- [x] 74. Dodaj do search tryb zliczania wszystkich dopasowań i sprawdź wynik dla pustej bazy.
 - [ ] 75. Dodaj filtrowanie wyjątków po typie w errors i przetestuj typy o podobnych nazwach.
 - [ ] 76. Pozwól ograniczyć errors do przedziału czasu i sprawdź wpływ na ranking grup.
 - [ ] 77. Dodaj do stats zestawienie klas odpowiedzi HTTP od 1xx do 5xx i przetestuj granice klas.
