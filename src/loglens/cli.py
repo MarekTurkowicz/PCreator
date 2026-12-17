@@ -19,6 +19,7 @@ from loglens.clef import (
     read_files,
 )
 from loglens.discovery import find_log_files
+from loglens.http import count_response_classes
 from loglens.models import LogEvent
 
 app = typer.Typer(help="Analyze Serilog CLEF logs.")
@@ -129,18 +130,20 @@ def stats(
         bool, typer.Option("--by-method", help="Group by HTTP method and request path.")
     ] = False,
 ) -> None:
-    """Show level counts and endpoint statistics from an ingested DuckDB file."""
+    """Show levels, HTTP response classes and endpoint statistics."""
     import duckdb
 
     from loglens.database import (
         count_events_by_level,
         count_requests_by_endpoint,
+        count_status_codes_by_endpoint,
         response_time_percentiles_by_endpoint,
     )
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             levels = count_events_by_level(connection)
+            classes = count_response_classes(count_status_codes_by_endpoint(connection))
             endpoints = count_requests_by_endpoint(connection, by_method=by_method)
             durations = {
                 path: values
@@ -157,6 +160,10 @@ def stats(
         typer.echo(f"{level}\t{count}")
     if not levels:
         typer.echo("No data.")
+
+    typer.echo("\nHTTP response classes\nClass\tResponses")
+    for number, count in classes.items():
+        typer.echo(f"{number}xx\t{count}")
 
     typer.echo(
         "\nEndpoints\nEndpoint\tRequests\tError rate\tp50 (ms)\tp95 (ms)\tp99 (ms)"

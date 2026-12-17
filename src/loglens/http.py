@@ -1,5 +1,6 @@
 """Extract HTTP request details from Serilog context properties."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from math import isfinite
 
@@ -38,3 +39,13 @@ def extract_http(event: LogEvent) -> HttpDetails:
         elapsed = None
 
     return HttpDetails(endpoint=endpoint, elapsed_ms=elapsed)
+
+
+def count_response_classes(
+    status_counts: Iterable[tuple[str, int, int]],
+) -> dict[int, int]:
+    """Sum validated per-endpoint status counts by HTTP class (1 through 5)."""
+    counts = dict.fromkeys(range(1, 6), 0)
+    for _, code, count in status_counts:
+        counts[code // 100] += count
+    return counts

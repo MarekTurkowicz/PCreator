@@ -3,7 +3,7 @@
 import pytest
 
 from loglens.clef import parse_line
-from loglens.http import HttpDetails, extract_http
+from loglens.http import HttpDetails, count_response_classes, extract_http
 from loglens.models import LogEvent
 
 
@@ -48,3 +48,12 @@ def test_invalid_elapsed_preserves_endpoint(elapsed):
     event = LogEvent(properties={"RequestPath": "/health", "Elapsed": elapsed})
 
     assert extract_http(event) == HttpDetails("/health", None)
+
+
+@pytest.mark.parametrize("hundreds", range(1, 6))
+def test_response_class_includes_both_boundaries(hundreds):
+    first = hundreds * 100
+    rows = [("/a", first, 2), ("/b", first + 99, 3)]
+    expected = dict.fromkeys(range(1, 6), 0)
+    expected[hundreds] = 5
+    assert count_response_classes(rows) == expected

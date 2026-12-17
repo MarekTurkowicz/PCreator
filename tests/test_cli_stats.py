@@ -29,6 +29,8 @@ def test_stats_displays_ingested_sample(tmp_path):
     assert result.exit_code == 0, result.output
     assert result.output == (
         "Levels\nLevel\tEvents\nError\t1\nInformation\t1\nWarning\t1\n"
+        "\nHTTP response classes\nClass\tResponses\n"
+        "1xx\t0\n2xx\t0\n3xx\t0\n4xx\t0\n5xx\t0\n"
         "\nEndpoints\nEndpoint\tRequests\tError rate\tp50 (ms)\tp95 (ms)\tp99 (ms)\n"
         "/api\t2\t50.00%\t20.00\t29.00\t29.80\n"
         "/health\t1\t0.00%\t-\t-\t-\n"
@@ -91,3 +93,25 @@ def test_stats_groups_requests_and_durations_by_method_on_demand(tmp_path):
         "GET /api\t2\t0.00%\t15.00\t19.50\t19.90",
         "POST /api\t1\t100.00%\t90.00\t90.00\t90.00",
     ]
+
+
+def test_stats_http_class_boundaries(tmp_path):
+    codes = [99, 100, 199, 200, 299, 300, 399, 400, 499, 500, 599, 600]
+    (tmp_path / "requests.clef").write_text(
+        "".join(f'{{"RequestPath":"/api","StatusCode":{code}}}\n' for code in codes)
+        + '{"RequestPath":"/health","StatusCode":200}\n'
+        + '{"RequestPath":"/health","StatusCode":200}\n'
+        + '{"RequestPath":"/api","StatusCode":"500"}\n',
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "events.duckdb")
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(tmp_path), database]).exit_code == 0
+
+    result = runner.invoke(app, ["stats", database])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "HTTP response classes\nClass\tResponses\n"
+        "1xx\t2\n2xx\t4\n3xx\t2\n4xx\t2\n5xx\t2\n"
+    ) in result.output
