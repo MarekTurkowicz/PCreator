@@ -15,6 +15,7 @@ requests AS (
         timestamp,
         level,
         properties,
+        path,
         CASE WHEN ? THEN
             CASE WHEN regexp_full_match(method, '\S+') THEN method ELSE '?' END
             || ' ' || path

@@ -62,3 +62,33 @@ def test_slowest_skips_missing_and_invalid_measurements(tmp_path):
     result = CliRunner().invoke(app, ["slowest", str(database)])
     assert result.exit_code == 0
     assert result.stdout.strip() == "No timed HTTP requests."
+
+
+def test_slowest_combines_exact_path_and_inclusive_duration_before_limit(tmp_path):
+    database = tmp_path / "requests.db"
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(properties={"RequestPath": "/other", "Elapsed": 200}),
+                LogEvent(properties={"RequestPath": "/items/1", "Elapsed": 100}),
+                LogEvent(properties={"RequestPath": "/items", "Elapsed": 12.4}),
+                LogEvent(properties={"RequestPath": "/items", "Elapsed": 12.5}),
+            ],
+        )
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "slowest",
+            str(database),
+            "--path",
+            "/items",
+            "--min-ms",
+            "12.5",
+            "--limit",
+            "2",
+        ],
+    )
+    assert result.exit_code == 0
+    assert result.stdout.splitlines()[1:] == ["-\t? /items\t12.5"]
