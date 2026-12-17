@@ -370,6 +370,8 @@ def slowest(
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of requests.")] = 10,
+    path: Annotated[str | None, typer.Option(help="Exact request path.")] = None,
+    min_ms: Annotated[float, typer.Option(min=0, help="Minimum duration (ms).")] = 0.0,
 ) -> None:
     """Show the slowest individual HTTP requests first."""
     import duckdb
@@ -378,7 +380,9 @@ def slowest(
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            rows = slowest_requests(connection, limit=limit)
+            rows = slowest_requests(connection, limit=limit, path=path, min_ms=min_ms)
+    except ValueError as error:
+        raise typer.BadParameter(str(error), param_hint="--min-ms") from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read HTTP requests: {error}", err=True)
         raise typer.Exit(code=1) from error

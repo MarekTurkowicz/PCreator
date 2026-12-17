@@ -131,10 +131,14 @@ def slowest_requests(
     connection: duckdb.DuckDBPyConnection,
     *,
     limit: int = 10,
+    path: str | None = None,
+    min_ms: float = 0,
 ) -> list[tuple[datetime | None, str, float]]:
     """Rank timed requests by duration in ms, breaking ties by time then endpoint."""
+    if not math.isfinite(min_ms) or min_ms < 0:
+        raise ValueError("Expected a finite, non-negative duration.")
     query = _request_query("slowest_requests.sql")
-    return connection.execute(query, [True, limit]).fetchall()
+    return connection.execute(query, [True, path, min_ms, limit]).fetchall()
 
 
 def response_time_percentiles_by_endpoint(
