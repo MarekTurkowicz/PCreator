@@ -1,4 +1,5 @@
 # Mapa kodu
+- `src/loglens/cli.py::slowest` → `loglens slowest DATABASE [--limit N]` pokazuje domyślnie 10 najwolniejszych żądań HTTP z poprawnym czasem odpowiedzi w ms, porządkując remisy według czasu UTC (brak daty na końcu), metody i ścieżki.
 - `src/loglens/cli.py::compare` → porównuje endpointy w dwóch domkniętych okresach, domyślnie oznacza każdy wzrost odsetka błędów lub p95 bez zmiany kodu wyjścia, a po podaniu `--max-error-increase-pp` (punkty procentowe) lub `--max-p95-increase-ms` (ms) sprawdza tylko wskazane limity i po wypisaniu raportu zwraca kod 3, gdy którykolwiek z nich został przekroczony.
 - `src/loglens/cli.py::anomalies` → `loglens anomalies DATABASE` czyta bazę bez zapisu i pokazuje skoki liczby błędów oraz p95 endpointów w minutowych przedziałach UTC, porównując je z bazą z maksymalnie pięciu poprzednich przedziałów.
 - `src/loglens/cli.py::report` i `demo` → `loglens report DIRECTORY [--since 2h] [--out PATH] [--format markdown|html|csv|json] [--mask-property NAZWA]` analizuje katalog CLEF z opcjonalnym maskowaniem eksportu, a `loglens demo [--out PATH]` korzysta z tej samej bazy w pamięci i ścieżki raportowania dla dołączonej próbki .NET, domyślnie wypisując Markdown na stdout i zapisując pliki atomowo przez `report.py::write_report`.
@@ -30,8 +31,7 @@
 - `src/loglens/cli.py` → aplikacja Typer z punktem wejścia w `pyproject.toml` udostępnia `version` i `inspect`, które odpowiednio pokazują wersję oraz strumieniowo liczą poprawne i błędne zdarzenia w katalogu.
 - `src/loglens/clef.py::read_files` → leniwie odczytuje kolejne pliki w kolejności wejścia, zachowując źródła i numery linii oraz tryb obsługi błędów; testy dwóch próbek i przypadków brzegowych w `tests/test_reader.py`.
 - `src/loglens/discovery.py::find_log_files` → zwraca pliki `.clef`, `.json` i `.clef.gz` posortowane według ścieżek względnych, a opcja `--recursive` poleceń `inspect`, `ingest` i `report` włącza przeszukiwanie podkatalogów bez podążania za dowiązaniami do katalogów.
-- `src/loglens/__init__.py` → publiczny pakiet `loglens` i jego wersja.
-- `src/loglens/models.py` → model `LogEvent` z wartościami domyślnymi, kontekstem i lokalizacją źródłową, sprawdzany w `tests/test_models.py`.
+- `src/loglens/__init__.py` → publiczny pakiet `loglens` i jego wersja, a `src/loglens/models.py` → model `LogEvent` z wartościami domyślnymi, kontekstem i lokalizacją źródłową, sprawdzany w `tests/test_models.py`.
 - `src/loglens/clef.py` → odczyt pól `@t`, `@l`, `@mt` i `@m` z pojedynczej linii JSON do `LogEvent`, testowany w `tests/test_clef.py` na próbce `samples/basic.clef`.
 - `src/loglens/clef.py::parse_line` → normalizuje daty do UTC, zachowuje brak czasu i odrzuca błędne daty, a także zachowuje wyjątek `@x` i zagnieżdżony kontekst, pomijając metadane CLEF i odkodowując nazwy `@@`, co sprawdza `tests/test_clef.py`.
 - `src/loglens/clef.py::_normalize_level` → normalizuje sześć poziomów Serilog bez rozróżniania wielkości liter, domyślnie używa `Information` przy braku `@l` i odrzuca nieznane wartości; testy w `tests/test_clef.py`.

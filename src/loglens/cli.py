@@ -364,6 +364,36 @@ def anomalies(
 
 
 @app.command()
+def slowest(
+    database: Annotated[
+        Path,
+        typer.Argument(exists=True, dir_okay=False, readable=True),
+    ],
+    limit: Annotated[int, typer.Option(min=1, help="Maximum number of requests.")] = 10,
+) -> None:
+    """Show the slowest individual HTTP requests first."""
+    import duckdb
+
+    from loglens.database import slowest_requests
+
+    try:
+        with duckdb.connect(str(database), read_only=True) as connection:
+            rows = slowest_requests(connection, limit=limit)
+    except (OSError, duckdb.Error) as error:
+        typer.echo(f"Cannot read HTTP requests: {error}", err=True)
+        raise typer.Exit(code=1) from error
+
+    if not rows:
+        typer.echo("No timed HTTP requests.")
+        return
+
+    typer.echo("Timestamp\tEndpoint\tElapsed (ms)")
+    for stamp, endpoint, elapsed in rows:
+        timestamp = stamp.astimezone(timezone.utc).isoformat() if stamp else "-"
+        typer.echo(f"{timestamp}\t{endpoint}\t{elapsed}")
+
+
+@app.command()
 def errors(
     database: Annotated[
         Path,

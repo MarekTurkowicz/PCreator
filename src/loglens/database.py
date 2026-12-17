@@ -127,6 +127,16 @@ def count_status_codes_by_endpoint(
     return connection.execute(query).fetchall()
 
 
+def slowest_requests(
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    limit: int = 10,
+) -> list[tuple[datetime | None, str, float]]:
+    """Rank timed requests by duration in ms, breaking ties by time then endpoint."""
+    query = _request_query("slowest_requests.sql")
+    return connection.execute(query, [True, limit]).fetchall()
+
+
 def response_time_percentiles_by_endpoint(
     connection: duckdb.DuckDBPyConnection,
     *,
