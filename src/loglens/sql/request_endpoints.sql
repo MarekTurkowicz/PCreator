@@ -1,5 +1,6 @@
 WITH paths AS (
     SELECT
+        timestamp,
         level,
         properties,
         json_extract_string(properties, '$.RequestPath') AS path,
@@ -11,6 +12,7 @@ WITH paths AS (
 ),
 requests AS (
     SELECT
+        timestamp,
         level,
         properties,
         CASE WHEN ? THEN
