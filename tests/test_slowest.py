@@ -92,3 +92,56 @@ def test_slowest_combines_exact_path_and_inclusive_duration_before_limit(tmp_pat
     )
     assert result.exit_code == 0
     assert result.stdout.splitlines()[1:] == ["-\t? /items\t12.5"]
+
+
+def test_slowest_csv_quotes_endpoint_and_respects_limit(tmp_path):
+    database = tmp_path / "requests.db"
+    out = tmp_path / "requests.csv"
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(properties={"RequestPath": "/fast", "Elapsed": 1}),
+                LogEvent(
+                    timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    properties={
+                        "RequestMethod": "GET",
+                        "RequestPath": '/łódź,"a"',
+                        "Elapsed": 2.5,
+                    },
+                ),
+            ],
+        )
+
+    result = CliRunner().invoke(
+        app, ["slowest", str(database), "--limit", "1", "--out", str(out)]
+    )
+    assert result.exit_code == 0
+    assert result.stdout == ""
+    assert out.read_text(encoding="utf-8") == (
+        "timestamp,endpoint,elapsed_ms\n"
+        '2026-01-01T00:00:00+00:00,"GET /łódź,""a""",2.5\n'
+    )
+
+
+def test_slowest_csv_empty_has_only_header(tmp_path):
+    database = tmp_path / "requests.db"
+    out = tmp_path / "requests.csv"
+    with open_database(database):
+        pass
+
+    result = CliRunner().invoke(app, ["slowest", str(database), "--out", str(out)])
+    assert result.exit_code == 0
+    assert result.stdout == ""
+    assert out.read_text(encoding="utf-8") == "timestamp,endpoint,elapsed_ms\n"
+
+
+def test_slowest_csv_rejects_overwriting_database(tmp_path):
+    database = tmp_path / "requests.db"
+    with open_database(database):
+        pass
+
+    result = CliRunner().invoke(app, ["slowest", str(database), "--out", str(database)])
+    assert result.exit_code == 2
+    with open_database(database) as connection:
+        assert slowest_requests(connection) == []
