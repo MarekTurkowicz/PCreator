@@ -1,9 +1,11 @@
 """Command-line entry point for LogLens."""
 
+import csv
 import json
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from importlib.resources import as_file, files
+from io import StringIO
 from math import isfinite
 from pathlib import Path
 from typing import Annotated
@@ -372,6 +374,9 @@ def slowest(
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of requests.")] = 10,
     path: Annotated[str | None, typer.Option(help="Exact request path.")] = None,
     min_ms: Annotated[float, typer.Option(min=0, help="Minimum duration (ms).")] = 0.0,
+    out: Annotated[
+        Path | None, typer.Option(help="Write ranked requests to a CSV file.")
+    ] = None,
 ) -> None:
     """Show the slowest individual HTTP requests first."""
     import duckdb
@@ -386,6 +391,26 @@ def slowest(
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read HTTP requests: {error}", err=True)
         raise typer.Exit(code=1) from error
+
+    if out is not None:
+        from loglens.report import write_report
+
+        try:
+            if out.exists() and out.samefile(database):
+                raise typer.BadParameter(
+                    "Cannot overwrite the database.", param_hint="--out"
+                )
+            buffer = StringIO(newline="")
+            writer = csv.writer(buffer)
+            writer.writerow(("timestamp", "endpoint", "elapsed_ms"))
+            for stamp, endpoint, elapsed in rows:
+                timestamp = stamp.astimezone(timezone.utc).isoformat() if stamp else ""
+                writer.writerow((timestamp, endpoint, elapsed))
+            write_report(out, buffer.getvalue())
+        except (OSError, ValueError) as error:
+            typer.echo(f"Cannot export HTTP requests: {error}", err=True)
+            raise typer.Exit(code=1) from error
+        return
 
     if not rows:
         typer.echo("No timed HTTP requests.")
@@ -530,7 +555,9 @@ def search(
         raise typer.BadParameter("--count and --out cannot be used together.")
 
     if out is not None and out.resolve() == database.resolve():
-        raise typer.BadParameter("Cannot overwrite the database.", param_hint="--out")
+        raise typer.BadParameter(
+                    "Cannot overwrite the database.", param_hint="--out"
+                )
 
     if (context_key is None) != (context_value is None):
         raise typer.BadParameter(

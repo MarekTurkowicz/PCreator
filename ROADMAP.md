@@ -83,4 +83,4 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 77. Dodaj do stats zestawienie klas odpowiedzi HTTP od 1xx do 5xx i przetestuj granice klas.
 - [x] 78. Dodaj polecenie slowest pokazujące najwolniejsze żądania HTTP i przetestuj remisy oraz brak czasu odpowiedzi.
 - [x] 79. Dodaj do slowest filtr ścieżki i minimalnego czasu odpowiedzi oraz przetestuj łączenie filtrów.
-- [ ] 80. Dodaj eksport wyników slowest do CSV i przetestuj cytowanie pól oraz pusty wynik.
+- [x] 80. Dodaj eksport wyników slowest do CSV i przetestuj cytowanie pól oraz pusty wynik.
