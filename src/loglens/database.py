@@ -145,16 +145,19 @@ def slowest_requests(
     limit: int = 10,
     path: str | None = None,
     method: str | None = None,
+    status: int | None = None,
     min_ms: float = 0,
     start: datetime | None = None,
     end: datetime | None = None,
 ) -> list[tuple[datetime | None, str, float]]:
     """Rank timed requests by duration in ms, breaking ties by time then endpoint."""
+    if status is not None and (not isinstance(status, int) or not 100 <= status <= 599):
+        raise ValueError("Expected an integer HTTP status code from 100 to 599.")
     if not math.isfinite(min_ms) or min_ms < 0:
         raise ValueError("Expected a finite, non-negative duration.")
     start, end = _time_bounds(start, end)
     query = _request_query("slowest_requests.sql")
-    params = [True, path, method, start, start, end, end, min_ms, limit]
+    params = [True, path, method, status, status, start, start, end, end, min_ms, limit]
     return connection.execute(query, params).fetchall()
 
 

@@ -376,6 +376,9 @@ def slowest(
     method: Annotated[
         str | None, typer.Option(help="Exact HTTP method (case-sensitive).")
     ] = None,
+    status: Annotated[
+        int | None, typer.Option(min=100, max=599, help="Exact HTTP response code.")
+    ] = None,
     min_ms: Annotated[float, typer.Option(min=0, help="Minimum duration (ms).")] = 0.0,
     start: Annotated[
         datetime | None,
@@ -401,6 +404,7 @@ def slowest(
                 limit=limit,
                 path=path,
                 method=method,
+                status=status,
                 min_ms=min_ms,
                 start=start,
                 end=end,
