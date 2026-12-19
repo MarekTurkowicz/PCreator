@@ -373,6 +373,9 @@ def slowest(
     ],
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of requests.")] = 10,
     path: Annotated[str | None, typer.Option(help="Exact request path.")] = None,
+    method: Annotated[
+        str | None, typer.Option(help="Exact HTTP method (case-sensitive).")
+    ] = None,
     min_ms: Annotated[float, typer.Option(min=0, help="Minimum duration (ms).")] = 0.0,
     out: Annotated[
         Path | None, typer.Option(help="Write ranked requests to a CSV file.")
@@ -385,7 +388,9 @@ def slowest(
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            rows = slowest_requests(connection, limit=limit, path=path, min_ms=min_ms)
+            rows = slowest_requests(
+                connection, limit=limit, path=path, method=method, min_ms=min_ms
+            )
     except ValueError as error:
         raise typer.BadParameter(str(error), param_hint="--min-ms") from error
     except (OSError, duckdb.Error) as error:
