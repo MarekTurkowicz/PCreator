@@ -188,3 +188,47 @@ def test_slowest_filters_exact_method_and_path_before_limit(tmp_path):
     )
     assert result.exit_code == 0
     assert result.stdout.splitlines()[1:] == ["-\tGET /items\t50.0"]
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        (["--start", "2026-01-02", "--end", "2026-01-03"], [3, 2]),
+        (["--start", "2026-01-02T01:00:00+01:00"], [4, 3, 2]),
+        (["--end", "2026-01-03"], [1, 3, 2]),
+        (["--start", "2026-01-02", "--end", "2026-01-02"], [2]),
+    ],
+)
+def test_slowest_filters_inclusive_dates_before_limit(tmp_path, options, expected):
+    database = tmp_path / "requests.db"
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(
+                    timestamp=(
+                        datetime(2026, 1, day, tzinfo=timezone.utc) if day else None
+                    ),
+                    properties={"RequestPath": f"/{day}", "Elapsed": elapsed},
+                )
+                for day, elapsed in enumerate([100, 40, 10, 20, 50])
+            ],
+        )
+
+    result = CliRunner().invoke(
+        app, ["slowest", str(database), *options, "--limit", str(len(expected))]
+    )
+    assert result.exit_code == 0
+    endpoints = [row.split("\t")[1] for row in result.stdout.splitlines()[1:]]
+    assert endpoints == [f"? /{day}" for day in expected]
+
+
+def test_slowest_rejects_reversed_dates(tmp_path):
+    database = tmp_path / "requests.db"
+    with open_database(database):
+        pass
+    result = CliRunner().invoke(
+        app, ["slowest", str(database), "--start", "2026-01-03", "--end", "2026-01-02"]
+    )
+    assert result.exit_code == 2
+    assert "start must be before or equal to end" in result.output

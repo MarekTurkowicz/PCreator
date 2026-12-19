@@ -7,6 +7,8 @@
     WHERE json_type(properties, '$.Elapsed') IN ('BIGINT', 'UBIGINT', 'DOUBLE')
       AND path = COALESCE(?, path)
       AND endpoint = COALESCE(? || ' ' || path, endpoint)
+      AND (? IS NULL OR timestamp >= ?)
+      AND (? IS NULL OR timestamp <= ?)
 )
 SELECT timestamp, endpoint, elapsed_ms
 FROM durations

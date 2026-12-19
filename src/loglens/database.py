@@ -127,6 +127,18 @@ def count_status_codes_by_endpoint(
     return connection.execute(query).fetchall()
 
 
+def _time_bounds(
+    start: datetime | None, end: datetime | None
+) -> tuple[datetime | None, datetime | None]:
+    if start is not None and start.tzinfo is None:
+        start = start.replace(tzinfo=timezone.utc)
+    if end is not None and end.tzinfo is None:
+        end = end.replace(tzinfo=timezone.utc)
+    if start is not None and end is not None and start > end:
+        raise ValueError("start must be before or equal to end")
+    return start, end
+
+
 def slowest_requests(
     connection: duckdb.DuckDBPyConnection,
     *,
@@ -134,12 +146,16 @@ def slowest_requests(
     path: str | None = None,
     method: str | None = None,
     min_ms: float = 0,
+    start: datetime | None = None,
+    end: datetime | None = None,
 ) -> list[tuple[datetime | None, str, float]]:
     """Rank timed requests by duration in ms, breaking ties by time then endpoint."""
     if not math.isfinite(min_ms) or min_ms < 0:
         raise ValueError("Expected a finite, non-negative duration.")
+    start, end = _time_bounds(start, end)
     query = _request_query("slowest_requests.sql")
-    return connection.execute(query, [True, path, method, min_ms, limit]).fetchall()
+    params = [True, path, method, start, start, end, end, min_ms, limit]
+    return connection.execute(query, params).fetchall()
 
 
 def response_time_percentiles_by_endpoint(
@@ -358,12 +374,7 @@ def filter_events(
             start = now.astimezone(timezone.utc) - duration
         except OverflowError as error:
             raise ValueError("since duration is out of range") from error
-    if start is not None and start.tzinfo is None:
-        start = start.replace(tzinfo=timezone.utc)
-    if end is not None and end.tzinfo is None:
-        end = end.replace(tzinfo=timezone.utc)
-    if start is not None and end is not None and start > end:
-        raise ValueError("start must be before or equal to end")
+    start, end = _time_bounds(start, end)
 
     query = files("loglens").joinpath("sql/filter_events.sql").read_text(
         encoding="utf-8"

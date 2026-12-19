@@ -377,6 +377,14 @@ def slowest(
         str | None, typer.Option(help="Exact HTTP method (case-sensitive).")
     ] = None,
     min_ms: Annotated[float, typer.Option(min=0, help="Minimum duration (ms).")] = 0.0,
+    start: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 start."),
+    ] = None,
+    end: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
+    ] = None,
     out: Annotated[
         Path | None, typer.Option(help="Write ranked requests to a CSV file.")
     ] = None,
@@ -389,10 +397,16 @@ def slowest(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             rows = slowest_requests(
-                connection, limit=limit, path=path, method=method, min_ms=min_ms
+                connection,
+                limit=limit,
+                path=path,
+                method=method,
+                min_ms=min_ms,
+                start=start,
+                end=end,
             )
     except ValueError as error:
-        raise typer.BadParameter(str(error), param_hint="--min-ms") from error
+        raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read HTTP requests: {error}", err=True)
         raise typer.Exit(code=1) from error
