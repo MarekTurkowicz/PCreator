@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("typer")
 pytest.importorskip("duckdb")
 
+from rich.text import Text  # noqa: E402
 from typer.testing import CliRunner  # noqa: E402
 
 from loglens.cli import app  # noqa: E402
@@ -232,3 +233,36 @@ def test_slowest_rejects_reversed_dates(tmp_path):
     )
     assert result.exit_code == 2
     assert "start must be before or equal to end" in result.output
+
+
+@pytest.mark.parametrize("code", [100, 599])
+def test_slowest_filters_integer_status_before_limit(tmp_path, code):
+    database = tmp_path / "requests.db"
+    events = [
+        LogEvent(properties={"RequestPath": "/missing", "Elapsed": 90}),
+        *[
+            LogEvent(
+                properties={"RequestPath": "/a", "Elapsed": ms, "StatusCode": value}
+            )
+            for value, ms in [(200, 80), (str(code), 70), (float(code), 60), (code, 50)]
+        ],
+    ]
+    with open_database(database) as connection:
+        insert_events(connection, events)
+        assert len(slowest_requests(connection)) == len(events)
+
+    result = CliRunner().invoke(
+        app, ["slowest", str(database), "--status", str(code), "--limit", "1"]
+    )
+    assert result.exit_code == 0
+    assert result.stdout.splitlines()[1:] == ["-\t? /a\t50.0"]
+
+
+@pytest.mark.parametrize("code", ["99", "600", "200.5", "abc"])
+def test_slowest_rejects_invalid_status(tmp_path, code):
+    database = tmp_path / "requests.db"
+    with open_database(database):
+        pass
+    result = CliRunner().invoke(app, ["slowest", str(database), "--status", code])
+    assert result.exit_code == 2
+    assert "--status" in Text.from_ansi(result.output).plain
