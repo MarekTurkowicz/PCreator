@@ -145,3 +145,46 @@ def test_slowest_csv_rejects_overwriting_database(tmp_path):
     assert result.exit_code == 2
     with open_database(database) as connection:
         assert slowest_requests(connection) == []
+
+
+def test_slowest_filters_exact_method_and_path_before_limit(tmp_path):
+    database = tmp_path / "requests.db"
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(properties={"RequestPath": "/items", "Elapsed": 100}),
+                *[
+                    LogEvent(
+                        properties={
+                            "RequestPath": path,
+                            "RequestMethod": method,
+                            "Elapsed": ms,
+                        }
+                    )
+                    for method, path, ms in [
+                        ("GET", "/other", 90),
+                        ("POST", "/items", 80),
+                        ("GETX", "/items", 70),
+                        ("get", "/items", 60),
+                        ("GET", "/items", 50),
+                    ]
+                ],
+            ],
+        )
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "slowest",
+            str(database),
+            "--method",
+            "GET",
+            "--path",
+            "/items",
+            "--limit",
+            "1",
+        ],
+    )
+    assert result.exit_code == 0
+    assert result.stdout.splitlines()[1:] == ["-\tGET /items\t50.0"]
