@@ -122,12 +122,30 @@ def history(
         typer.echo("No data.")
 
 
+def _parse_timestamp(value: str) -> datetime:
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise typer.BadParameter("Expected an ISO 8601 date or timestamp.") from error
+    if timestamp.tzinfo is None:
+        return timestamp.replace(tzinfo=timezone.utc)
+    return timestamp
+
+
 @app.command()
 def stats(
     database: Annotated[
         Path,
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
+    start: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 start."),
+    ] = None,
+    end: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
+    ] = None,
     by_method: Annotated[
         bool, typer.Option("--by-method", help="Group by HTTP method and request path.")
     ] = False,
@@ -140,10 +158,11 @@ def stats(
         count_requests_by_endpoint,
         count_status_codes_by_endpoint,
         response_time_percentiles_by_endpoint,
+        stats_database,
     )
 
     try:
-        with duckdb.connect(str(database), read_only=True) as connection:
+        with stats_database(database, start=start, end=end) as connection:
             levels = count_events_by_level(connection)
             classes = count_response_classes(count_status_codes_by_endpoint(connection))
             endpoints = count_requests_by_endpoint(connection, by_method=by_method)
@@ -153,6 +172,8 @@ def stats(
                     connection, by_method=by_method
                 )
             }
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read statistics: {error}", err=True)
         raise typer.Exit(code=1) from error
@@ -178,16 +199,6 @@ def stats(
         typer.echo(f"{path}\t{count}\t{error_rate:.2%}\t{percentiles}")
     if not endpoints:
         typer.echo("No data.")
-
-
-def _parse_timestamp(value: str) -> datetime:
-    try:
-        timestamp = datetime.fromisoformat(value)
-    except ValueError as error:
-        raise typer.BadParameter("Expected an ISO 8601 date or timestamp.") from error
-    if timestamp.tzinfo is None:
-        return timestamp.replace(tzinfo=timezone.utc)
-    return timestamp
 
 
 @app.command()

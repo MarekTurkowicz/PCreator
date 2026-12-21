@@ -4,8 +4,8 @@ import json
 import math
 import re
 from collections import deque
-from collections.abc import Callable, Iterable, Sequence
-from contextlib import closing
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from hashlib import file_digest
 from importlib.resources import files
@@ -137,6 +137,22 @@ def _time_bounds(
     if start is not None and end is not None and start > end:
         raise ValueError("start must be before or equal to end")
     return start, end
+
+
+@contextmanager
+def stats_database(
+    database: Path, *, start: datetime | None = None, end: datetime | None = None
+) -> Iterator[duckdb.DuckDBPyConnection]:
+    """Scope all stats queries to an inclusive interval."""
+    start, end = _time_bounds(start, end)
+    with duckdb.connect(str(database), read_only=True) as connection:
+        if start is not None or end is not None:
+            # The temporary table shadows the persisted events only for this connection.
+            query = files("loglens").joinpath("sql/stats_period.sql").read_text(
+                encoding="utf-8"
+            )
+            connection.execute(query, [start, start, end, end])
+        yield connection
 
 
 def slowest_requests(
