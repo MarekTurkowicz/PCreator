@@ -87,7 +87,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 81. Dodaj do slowest dokładny filtr metody HTTP i sprawdź łączenie ze ścieżką przed limitem.
 - [x] 82. Pozwól ograniczyć slowest do przedziału czasu i przetestuj granice oraz brak daty.
 - [x] 83. Dodaj do slowest filtr kodu odpowiedzi HTTP i sprawdź odrzucanie błędnych kodów.
-- [ ] 84. Dodaj do slowest opcję pokazania pliku i numeru linii również w CSV i przetestuj brak źródła.
+- [x] 84. Dodaj do slowest opcję pokazania pliku i numeru linii również w CSV i przetestuj brak źródła.
 - [ ] 85. Dodaj do stats filtr przedziału czasu i sprawdź jego wpływ na wszystkie sekcje.
 - [ ] 86. Dodaj do stats próg minimalnej liczby żądań na endpoint i sprawdź współpracę z --by-method.
 - [ ] 87. Pozwól sortować endpointy w stats według p95 i przetestuj remisy oraz brak pomiarów.

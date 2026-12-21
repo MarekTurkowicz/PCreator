@@ -149,7 +149,10 @@ def slowest_requests(
     min_ms: float = 0,
     start: datetime | None = None,
     end: datetime | None = None,
-) -> list[tuple[datetime | None, str, float]]:
+    show_source: bool = False,
+) -> list[tuple[datetime | None, str, float]] | list[
+    tuple[datetime | None, str, float, str | None, int | None]
+]:
     """Rank timed requests by duration in ms, breaking ties by time then endpoint."""
     if status is not None and (not isinstance(status, int) or not 100 <= status <= 599):
         raise ValueError("Expected an integer HTTP status code from 100 to 599.")
@@ -158,7 +161,8 @@ def slowest_requests(
     start, end = _time_bounds(start, end)
     query = _request_query("slowest_requests.sql")
     params = [True, path, method, status, status, start, start, end, end, min_ms, limit]
-    return connection.execute(query, params).fetchall()
+    rows = connection.execute(query, params).fetchall()
+    return rows if show_source else [row[:3] for row in rows]
 
 
 def response_time_percentiles_by_endpoint(

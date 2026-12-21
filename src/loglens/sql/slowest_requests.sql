@@ -1,6 +1,8 @@
 , durations AS (
     SELECT
         timestamp,
+        source,
+        line_number,
         endpoint,
         TRY_CAST(json_extract(properties, '$.Elapsed') AS DOUBLE) AS elapsed_ms
     FROM requests
@@ -14,7 +16,7 @@
       AND (? IS NULL OR timestamp >= ?)
       AND (? IS NULL OR timestamp <= ?)
 )
-SELECT timestamp, endpoint, elapsed_ms
+SELECT timestamp, endpoint, elapsed_ms, source, line_number
 FROM durations
 WHERE isfinite(elapsed_ms) AND elapsed_ms >= ?
 ORDER BY elapsed_ms DESC, timestamp ASC NULLS LAST, endpoint
