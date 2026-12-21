@@ -388,6 +388,9 @@ def slowest(
         datetime | None,
         typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
     ] = None,
+    show_source: Annotated[
+        bool, typer.Option("--show-source", help="Show source path and line number.")
+    ] = False,
     out: Annotated[
         Path | None, typer.Option(help="Write ranked requests to a CSV file.")
     ] = None,
@@ -402,6 +405,7 @@ def slowest(
             rows = slowest_requests(
                 connection,
                 limit=limit,
+                show_source=show_source,
                 path=path,
                 method=method,
                 status=status,
@@ -425,10 +429,13 @@ def slowest(
                 )
             buffer = StringIO(newline="")
             writer = csv.writer(buffer)
-            writer.writerow(("timestamp", "endpoint", "elapsed_ms"))
-            for stamp, endpoint, elapsed in rows:
+            header = ["timestamp", "endpoint", "elapsed_ms"]
+            if show_source:
+                header.extend(["source", "line_number"])
+            writer.writerow(header)
+            for stamp, endpoint, elapsed, *location in rows:
                 timestamp = stamp.astimezone(timezone.utc).isoformat() if stamp else ""
-                writer.writerow((timestamp, endpoint, elapsed))
+                writer.writerow((timestamp, endpoint, elapsed, *location))
             write_report(out, buffer.getvalue())
         except (OSError, ValueError) as error:
             typer.echo(f"Cannot export HTTP requests: {error}", err=True)
@@ -439,10 +446,15 @@ def slowest(
         typer.echo("No timed HTTP requests.")
         return
 
-    typer.echo("Timestamp\tEndpoint\tElapsed (ms)")
-    for stamp, endpoint, elapsed in rows:
+    suffix = "\tSource\tLine" if show_source else ""
+    typer.echo(f"Timestamp\tEndpoint\tElapsed (ms){suffix}")
+    for stamp, endpoint, elapsed, *location in rows:
         timestamp = stamp.astimezone(timezone.utc).isoformat() if stamp else "-"
-        typer.echo(f"{timestamp}\t{endpoint}\t{elapsed}")
+        row = f"{timestamp}\t{endpoint}\t{elapsed}"
+        if show_source:
+            source, line = location
+            row += f"\t{source or '-'}\t{line if line is not None else '-'}"
+        typer.echo(row)
 
 
 @app.command()

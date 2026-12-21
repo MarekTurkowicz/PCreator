@@ -1,6 +1,8 @@
 WITH paths AS (
     SELECT
         timestamp,
+        source,
+        line_number,
         level,
         properties,
         json_extract_string(properties, '$.RequestPath') AS path,
@@ -13,6 +15,8 @@ WITH paths AS (
 requests AS (
     SELECT
         timestamp,
+        source,
+        line_number,
         level,
         properties,
         path,

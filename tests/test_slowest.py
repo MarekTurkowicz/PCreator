@@ -266,3 +266,34 @@ def test_slowest_rejects_invalid_status(tmp_path, code):
     result = CliRunner().invoke(app, ["slowest", str(database), "--status", code])
     assert result.exit_code == 2
     assert "--status" in Text.from_ansi(result.output).plain
+
+
+def test_slowest_show_source_in_table_and_csv(tmp_path):
+    database = tmp_path / "requests.db"
+    out = tmp_path / "requests.csv"
+    with open_database(database) as connection:
+        insert_events(connection, [
+            LogEvent(properties={"RequestPath": "/unknown", "Elapsed": 1}),
+            LogEvent(
+                source="logs/a,b.clef",
+                line_number=7,
+                properties={"RequestPath": "/known", "Elapsed": 2},
+            ),
+        ])
+
+    args = ["slowest", str(database), "--show-source"]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == [
+        "Timestamp\tEndpoint\tElapsed (ms)\tSource\tLine",
+        "-\t? /known\t2.0\tlogs/a,b.clef\t7",
+        "-\t? /unknown\t1.0\t-\t-",
+    ]
+
+    result = CliRunner().invoke(app, [*args, "--out", str(out)])
+    assert result.exit_code == 0
+    assert out.read_text(encoding="utf-8").splitlines() == [
+        "timestamp,endpoint,elapsed_ms,source,line_number",
+        ',? /known,2.0,"logs/a,b.clef",7',
+        ",? /unknown,1.0,,",
+    ]
