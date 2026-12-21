@@ -88,7 +88,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 82. Pozwól ograniczyć slowest do przedziału czasu i przetestuj granice oraz brak daty.
 - [x] 83. Dodaj do slowest filtr kodu odpowiedzi HTTP i sprawdź odrzucanie błędnych kodów.
 - [x] 84. Dodaj do slowest opcję pokazania pliku i numeru linii również w CSV i przetestuj brak źródła.
-- [ ] 85. Dodaj do stats filtr przedziału czasu i sprawdź jego wpływ na wszystkie sekcje.
+- [x] 85. Dodaj do stats filtr przedziału czasu i sprawdź jego wpływ na wszystkie sekcje.
 - [ ] 86. Dodaj do stats próg minimalnej liczby żądań na endpoint i sprawdź współpracę z --by-method.
 - [ ] 87. Pozwól sortować endpointy w stats według p95 i przetestuj remisy oraz brak pomiarów.
 - [ ] 88. Dodaj do history filtr ścieżki importowanego pliku i przetestuj wielokrotne importy zmienionej treści.

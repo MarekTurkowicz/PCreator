@@ -115,3 +115,45 @@ def test_stats_http_class_boundaries(tmp_path):
         "HTTP response classes\nClass\tResponses\n"
         "1xx\t2\n2xx\t4\n3xx\t2\n4xx\t2\n5xx\t2\n"
     ) in result.output
+
+
+def test_stats_filters_every_section_by_inclusive_time_range(tmp_path):
+    (tmp_path / "requests.clef").write_text(
+        '{"@t":"2025-01-01","RequestPath":"/early","StatusCode":301}\n'
+        '{"@t":"2025-01-02","RequestPath":"/api","StatusCode":200,"Elapsed":10}\n'
+        '{"@t":"2025-01-03","@l":"Error","RequestPath":"/api","StatusCode":500,"Elapsed":30}\n'
+        '{"@t":"2025-01-04","RequestPath":"/api","StatusCode":204,"Elapsed":90}\n'
+        '{"@l":"Fatal","RequestPath":"/unknown","StatusCode":400}\n',
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "events.duckdb")
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(tmp_path), database]).exit_code == 0
+    args = ["stats", database, "--by-method"]
+    start = ["--start", "2025-01-02T01:00:00+01:00"]
+    end = ["--end", "2025-01-03"]
+
+    result = runner.invoke(app, args + start + end)
+    assert result.exit_code == 0, result.output
+    assert result.output == (
+        "Levels\nLevel\tEvents\nError\t1\nInformation\t1\n"
+        "\nHTTP response classes\nClass\tResponses\n"
+        "1xx\t0\n2xx\t1\n3xx\t0\n4xx\t0\n5xx\t1\n"
+        "\nEndpoints\nEndpoint\tRequests\tError rate\tp50 (ms)\tp95 (ms)\tp99 (ms)\n"
+        "? /api\t2\t50.00%\t20.00\t29.00\t29.80\n"
+    )
+    for bounds, expected in [(start, "? /api\t3"), (end, "? /early\t1")]:
+        result = runner.invoke(app, args + bounds)
+        assert result.exit_code == 0, result.output
+        assert expected in result.output
+        assert "/unknown" not in result.output
+
+
+def test_stats_rejects_reversed_period(tmp_path):
+    database = tmp_path / "events.duckdb"
+    open_database(database).close()
+    result = CliRunner().invoke(
+        app, ["stats", str(database), "--start", "2025-01-02", "--end", "2025-01-01"]
+    )
+    assert result.exit_code == 2
+    assert "start must be before or equal to end" in result.output
