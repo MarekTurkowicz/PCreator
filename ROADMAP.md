@@ -90,7 +90,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 84. Dodaj do slowest opcję pokazania pliku i numeru linii również w CSV i przetestuj brak źródła.
 - [x] 85. Dodaj do stats filtr przedziału czasu i sprawdź jego wpływ na wszystkie sekcje.
 - [x] 86. Dodaj do stats próg minimalnej liczby żądań na endpoint i sprawdź współpracę z --by-method.
-- [ ] 87. Pozwól sortować endpointy w stats według p95 i przetestuj remisy oraz brak pomiarów.
+- [x] 87. Pozwól sortować endpointy w stats według p95 i przetestuj remisy oraz brak pomiarów.
 - [ ] 88. Dodaj do history filtr ścieżki importowanego pliku i przetestuj wielokrotne importy zmienionej treści.
 - [ ] 89. Dodaj do errors próg minimalnej liczby wystąpień grupy i przetestuj go w wybranym okresie.
 - [ ] 90. Dodaj eksport grup wyjątków z errors do JSON i sprawdź zachowanie wielowierszowych komunikatów.

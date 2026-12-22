@@ -186,3 +186,32 @@ def test_stats_min_requests_applies_after_grouping(tmp_path):
     assert empty.exit_code == 0, empty.output
     assert empty.output.endswith("No data.\n")
     assert runner.invoke(app, [*args, "0"]).exit_code == 2
+
+
+def test_stats_sorts_by_descending_p95_then_name_with_missing_times_last(tmp_path):
+    (tmp_path / "requests.clef").write_text(
+        '{"RequestPath":"/absent"}\n'
+        '{"RequestPath":"/beta","Elapsed":0}\n'
+        '{"RequestPath":"/beta","Elapsed":100}\n'
+        '{"RequestPath":"/alpha","Elapsed":95}\n'
+        '{"RequestPath":"/slow","Elapsed":97}\n'
+        '{"RequestPath":"/zero","Elapsed":0}\n',
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "events.duckdb")
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(tmp_path), database]).exit_code == 0
+
+    result = runner.invoke(app, ["stats", database, "--sort-by-p95"])
+
+    assert result.exit_code == 0, result.output
+    rows = [
+        line.split("\t") for line in result.output.splitlines() if line.startswith("/")
+    ]
+    assert [(row[0], row[4]) for row in rows] == [
+        ("/slow", "97.00"),
+        ("/alpha", "95.00"),
+        ("/beta", "95.00"),
+        ("/zero", "0.00"),
+        ("/absent", "-"),
+    ]

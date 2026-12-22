@@ -152,6 +152,13 @@ def stats(
     min_requests: Annotated[
         int, typer.Option(min=1, help="Minimum request count per endpoint.")
     ] = 1,
+    sort_by_p95: Annotated[
+        bool,
+        typer.Option(
+            "--sort-by-p95",
+            help="Sort by descending p95, then name. Missing times come last.",
+        ),
+    ] = False,
 ) -> None:
     """Show levels, HTTP response classes and endpoint statistics."""
     import duckdb
@@ -186,6 +193,14 @@ def stats(
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read statistics: {error}", err=True)
         raise typer.Exit(code=1) from error
+
+    if sort_by_p95:
+        endpoints.sort(
+            key=lambda row: (
+                -durations[row[0]][1] if row[0] in durations else float("inf"),
+                row[0],
+            )
+        )
 
     typer.echo("Levels\nLevel\tEvents")
     for level, count in levels:
