@@ -541,6 +541,8 @@ def ingest_files(
 
 def import_history(
     connection: duckdb.DuckDBPyConnection,
+    *,
+    source: str | None = None,
 ) -> list[tuple[datetime | None, str, int | None, str | None]]:
     """Return imports oldest first, preserving unknowns in digest-only databases."""
     try:
@@ -548,7 +550,11 @@ def import_history(
     except duckdb.CatalogException:
         return []
     if "imported_at" not in registry.columns:
+        if source is not None:
+            return []
         rows = registry.order("sha256").fetchall()
         return [(None, digest, None, None) for (digest,) in rows]
     query = files("loglens").joinpath("sql/import_history.sql")
-    return connection.execute(query.read_text(encoding="utf-8")).fetchall()
+    return connection.execute(
+        query.read_text(encoding="utf-8"), [source, source]
+    ).fetchall()
