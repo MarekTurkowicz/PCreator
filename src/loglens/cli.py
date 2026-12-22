@@ -100,6 +100,10 @@ def history(
     database: Annotated[
         Path, typer.Argument(exists=True, dir_okay=False, readable=True)
     ],
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="Exact source path recorded at ingest."),
+    ] = None,
 ) -> None:
     """Show imported files and event counts. Dashes mark missing legacy data."""
     import duckdb
@@ -108,7 +112,7 @@ def history(
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            rows = import_history(connection)
+            rows = import_history(connection, source=source)
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read import history: {error}", err=True)
         raise typer.Exit(code=1) from error

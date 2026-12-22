@@ -18,7 +18,8 @@ def run_cli(command, *paths):
     return result.output
 
 
-def test_history_counts_each_import_once(tmp_path):
+@pytest.mark.parametrize("filter_source", [False, True])
+def test_history_counts_each_import_once(tmp_path, filter_source):
     database = tmp_path / "logs.db"
     path = tmp_path / "app.clef"
     path.write_bytes(b'{}\ninvalid\n{}\n')
@@ -30,12 +31,18 @@ def test_history_counts_each_import_once(tmp_path):
     path.write_bytes(b'{}\n')
     run_cli("ingest", tmp_path, database)
 
-    rows = run_cli("history", database).splitlines()
+    path.unlink()
+    options = ["--source", path] if filter_source else []
+    rows = run_cli("history", database, *options).splitlines()
     assert rows[0] == "Imported (UTC)\tSHA-256\tEvents\tFile"
-    assert len(rows) == 4
     assert rows[1].endswith(f"\t{digest}\t2\t{path}")
-    assert rows[2].endswith(f"\t0\t{empty}")
-    assert rows[3].endswith(f"\t1\t{path}")
+    assert rows[-1].endswith(f"\t1\t{path}")
+    if filter_source:
+        assert len(rows) == 3
+        assert "No data." in run_cli("history", database, "--source", path.name)
+    else:
+        assert len(rows) == 4
+        assert rows[2].endswith(f"\t0\t{empty}")
 
 
 def test_history_before_and_after_legacy_ingest(tmp_path):
@@ -49,6 +56,7 @@ def test_history_before_and_after_legacy_ingest(tmp_path):
 
     legacy = f"-\t{digest}\t-\t-"
     assert run_cli("history", database).splitlines()[1:] == [legacy]
+    assert "No data." in run_cli("history", database, "--source", old)
     new = tmp_path / "new.clef"
     new.write_bytes(b'{"@m":"new"}\n')
     assert "Inserted events: 1" in run_cli("ingest", tmp_path, database)
