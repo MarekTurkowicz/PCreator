@@ -149,6 +149,9 @@ def stats(
     by_method: Annotated[
         bool, typer.Option("--by-method", help="Group by HTTP method and request path.")
     ] = False,
+    min_requests: Annotated[
+        int, typer.Option(min=1, help="Minimum request count per endpoint.")
+    ] = 1,
 ) -> None:
     """Show levels, HTTP response classes and endpoint statistics."""
     import duckdb
@@ -165,7 +168,13 @@ def stats(
         with stats_database(database, start=start, end=end) as connection:
             levels = count_events_by_level(connection)
             classes = count_response_classes(count_status_codes_by_endpoint(connection))
-            endpoints = count_requests_by_endpoint(connection, by_method=by_method)
+            endpoints = [
+                (path, count, error_rate)
+                for path, count, error_rate in count_requests_by_endpoint(
+                    connection, by_method=by_method
+                )
+                if count >= min_requests
+            ]
             durations = {
                 path: values
                 for path, *values in response_time_percentiles_by_endpoint(

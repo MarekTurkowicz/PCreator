@@ -157,3 +157,32 @@ def test_stats_rejects_reversed_period(tmp_path):
     )
     assert result.exit_code == 2
     assert "start must be before or equal to end" in result.output
+
+
+def test_stats_min_requests_applies_after_grouping(tmp_path):
+    (tmp_path / "requests.clef").write_text(
+        '{"RequestMethod":"GET","RequestPath":"/api","Elapsed":10}\n'
+        '{"RequestMethod":"GET","RequestPath":"/api"}\n'
+        '{"RequestMethod":"POST","RequestPath":"/api","StatusCode":500,"@l":"Error"}\n',
+        encoding="utf-8",
+    )
+    database = str(tmp_path / "events.duckdb")
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(tmp_path), database]).exit_code == 0
+    args = ["stats", database, "--min-requests"]
+
+    combined = runner.invoke(app, [*args, "3"])
+    assert combined.exit_code == 0, combined.output
+    assert "/api\t3\t33.33%" in combined.output
+
+    grouped = runner.invoke(app, [*args, "2", "--by-method"])
+    assert grouped.exit_code == 0, grouped.output
+    assert "GET /api\t2\t0.00%\t10.00" in grouped.output
+    assert "POST /api" not in grouped.output
+    assert "Error\t1" in grouped.output
+    assert "5xx\t1" in grouped.output
+
+    empty = runner.invoke(app, [*args, "3", "--by-method"])
+    assert empty.exit_code == 0, empty.output
+    assert empty.output.endswith("No data.\n")
+    assert runner.invoke(app, [*args, "0"]).exit_code == 2
