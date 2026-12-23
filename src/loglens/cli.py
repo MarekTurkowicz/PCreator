@@ -503,6 +503,9 @@ def errors(
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of groups.")] = 10,
+    min_occurrences: Annotated[
+        int, typer.Option(min=1, help="Minimum occurrences per exception group.")
+    ] = 1,
     exception_type: Annotated[
         str | None, typer.Option("--type", help="Match the exact outer exception type.")
     ] = None,
@@ -533,6 +536,11 @@ def errors(
         typer.echo(f"Cannot read exceptions: {error}", err=True)
         raise typer.Exit(code=1) from error
 
+    groups = {
+        signature: events
+        for signature, events in groups.items()
+        if len(events) >= min_occurrences
+    }
     if not groups:
         typer.echo("No exceptions.")
         return

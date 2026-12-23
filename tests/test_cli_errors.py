@@ -122,3 +122,37 @@ def test_errors_ranks_only_events_in_inclusive_time_range(tmp_path):
     result = runner.invoke(app, [*args, "--start", end, "--end", start])
     assert result.exit_code == 2, result.output
     assert "start must be before or equal to end" in result.output
+
+
+def test_errors_counts_occurrences_only_in_selected_period(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "errors.clef").write_text(
+        '{"@t":"2026-01-01T00:00:00Z","@x":"App.Error: Timeout"}\n'
+        '{"@t":"2026-01-01T01:00:00Z","@x":"App.Error: Order 42"}\n'
+        '{"@t":"2026-01-01T01:30:00Z","@x":"App.Error: Timeout"}\n'
+        '{"@t":"2026-01-01T02:00:00Z","@x":"App.Error: Order 99"}\n',
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(logs), str(database)]).exit_code == 0
+    args = [
+        "errors",
+        str(database),
+        "--start",
+        "2026-01-01T01:00:00Z",
+        "--end",
+        "2026-01-01T02:00:00Z",
+        "--min-occurrences",
+    ]
+
+    result = runner.invoke(app, [*args, "2"])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith("App.Error: Order <number>\nOccurrences: 2\n")
+    assert "Timeout" not in result.output
+
+    result = runner.invoke(app, [*args, "3"])
+    assert result.exit_code == 0, result.output
+    assert result.output == "No exceptions.\n"
+    assert runner.invoke(app, [*args, "0"]).exit_code == 2
