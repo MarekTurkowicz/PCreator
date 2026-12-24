@@ -1,5 +1,6 @@
 """Extract, normalize, group, and rank .NET exceptions."""
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -118,3 +119,21 @@ def summarize_exception_groups(
             )
         )
     return sorted(summaries, key=lambda summary: summary.count, reverse=True)
+
+
+def render_exception_groups_json(
+    groups: dict[ExceptionSignature, list[LogEvent]], *, limit: int
+) -> str:
+    """Serialize ranked groups with the original first exception as an example."""
+    rows = [
+        {
+            "exception_type": group.signature[0],
+            "message": group.signature[1],
+            "count": group.count,
+            "first_seen": group.first_seen.isoformat() if group.first_seen else None,
+            "last_seen": group.last_seen.isoformat() if group.last_seen else None,
+            "example": groups[group.signature][0].exception,
+        }
+        for group in summarize_exception_groups(groups)[:limit]
+    ]
+    return json.dumps(rows, ensure_ascii=False, indent=2) + "\n"

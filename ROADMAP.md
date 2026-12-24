@@ -93,4 +93,4 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 87. Pozwól sortować endpointy w stats według p95 i przetestuj remisy oraz brak pomiarów.
 - [x] 88. Dodaj do history filtr ścieżki importowanego pliku i przetestuj wielokrotne importy zmienionej treści.
 - [x] 89. Dodaj do errors próg minimalnej liczby wystąpień grupy i przetestuj go w wybranym okresie.
-- [ ] 90. Dodaj eksport grup wyjątków z errors do JSON i sprawdź zachowanie wielowierszowych komunikatów.
+- [x] 90. Dodaj eksport grup wyjątków z errors do JSON i sprawdź zachowanie wielowierszowych komunikatów.

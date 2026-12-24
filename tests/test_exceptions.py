@@ -13,6 +13,7 @@ from loglens.exceptions import (
     group_exceptions,
     normalize_exception_message,
     rank_exception_groups,
+    render_exception_groups_json,
 )
 from loglens.models import LogEvent
 
@@ -170,3 +171,19 @@ def test_group_exceptions_filters_by_exact_outer_type():
     assert group_exceptions(events, exception_type="App.Error") == {
         ("App.Error", "Selected"): [selected]
     }
+
+
+def test_json_preserves_original_line_endings_and_missing_dates():
+    example = 'App.Error: Błąd 42\r\nOpis "A"\r\n   at App.Run()'
+    groups = group_exceptions([LogEvent(exception=example)])
+
+    assert json.loads(render_exception_groups_json(groups, limit=1)) == [
+        {
+            "exception_type": "App.Error",
+            "message": 'Błąd <number>\nOpis "A"',
+            "count": 1,
+            "first_seen": None,
+            "last_seen": None,
+            "example": example,
+        }
+    ]

@@ -517,6 +517,9 @@ def errors(
         datetime | None,
         typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
     ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="Write ranked exception groups to a JSON file.")
+    ] = None,
 ) -> None:
     """Show the most frequent exception groups and an example per group."""
     import duckdb
@@ -541,6 +544,21 @@ def errors(
         for signature, events in groups.items()
         if len(events) >= min_occurrences
     }
+    if out is not None:
+        from loglens.exceptions import render_exception_groups_json
+        from loglens.report import write_report
+
+        try:
+            if out.exists() and out.samefile(database):
+                raise typer.BadParameter(
+                    "Cannot overwrite the database.", param_hint="--out"
+                )
+            write_report(out, render_exception_groups_json(groups, limit=limit))
+        except (OSError, ValueError) as error:
+            typer.echo(f"Cannot export exceptions: {error}", err=True)
+            raise typer.Exit(code=1) from error
+        return
+
     if not groups:
         typer.echo("No exceptions.")
         return
