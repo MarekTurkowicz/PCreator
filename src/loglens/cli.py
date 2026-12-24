@@ -583,6 +583,9 @@ def trace(
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
     correlation_id: Annotated[str, typer.Argument(help="Request CorrelationId.")],
+    show_source: Annotated[
+        bool, typer.Option("--show-source", help="Show source path and line number.")
+    ] = False,
 ) -> None:
     """Show events for one request in chronological order."""
     import duckdb
@@ -596,7 +599,7 @@ def trace(
         typer.echo(f"Cannot read trace: {error}", err=True)
         raise typer.Exit(code=1) from error
 
-    _show_events(events)
+    _show_events(events, show_source=show_source)
 
 
 @app.command()
