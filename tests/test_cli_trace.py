@@ -8,7 +8,8 @@ pytest.importorskip("typer")
 from typer.testing import CliRunner  # noqa: E402
 
 from loglens.cli import app  # noqa: E402
-from loglens.database import open_database  # noqa: E402
+from loglens.database import insert_events, open_database  # noqa: E402
+from loglens.models import LogEvent  # noqa: E402
 
 
 def test_trace_shows_matching_events_in_chronological_order(tmp_path):
@@ -47,3 +48,30 @@ def test_trace_reports_missing_request(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert result.output == "No matching events.\n"
+
+
+def test_trace_shows_source_and_marks_missing_fields(tmp_path):
+    database = tmp_path / "events.duckdb"
+    context = {"CorrelationId": "42"}
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(
+                    message="Start",
+                    properties=context,
+                    source="app.clef",
+                    line_number=7,
+                ),
+                LogEvent(message="End", properties=context),
+            ],
+        )
+
+    result = CliRunner().invoke(app, ["trace", str(database), "42", "--show-source"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        "Timestamp\tLevel\tMessage\tSource\tLine",
+        "-\tInformation\tStart\tapp.clef\t7",
+        "-\tInformation\tEnd\t-\t-",
+    ]

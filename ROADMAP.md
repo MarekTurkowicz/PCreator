@@ -94,3 +94,13 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 88. Dodaj do history filtr ścieżki importowanego pliku i przetestuj wielokrotne importy zmienionej treści.
 - [x] 89. Dodaj do errors próg minimalnej liczby wystąpień grupy i przetestuj go w wybranym okresie.
 - [x] 90. Dodaj eksport grup wyjątków z errors do JSON i sprawdź zachowanie wielowierszowych komunikatów.
+- [x] 91. Dodaj do trace opcję --show-source i sprawdź ścieżkę, numer linii oraz brak danych źródłowych.
+- [ ] 92. Dodaj do trace filtr przedziału czasu i przetestuj granice oraz zdarzenia bez daty.
+- [ ] 93. Dodaj do trace filtr minimalnego poziomu i sprawdź łączenie z okresem i identyfikatorem korelacji.
+- [ ] 94. Pozwól eksportować przebieg trace do CLEF i przetestuj kolejność oraz zachowanie kontekstu.
+- [ ] 95. Dodaj do trace opcję pokazania czasu od początku żądania i sprawdź remisy oraz brak dat.
+- [ ] 96. Dodaj do search opcję pokazania identyfikatora korelacji i przetestuj zdarzenia bez identyfikatora.
+- [ ] 97. Dodaj do search wyszukiwanie także w treści wyjątku i sprawdź brak podwójnego liczenia dopasowań.
+- [ ] 98. Dodaj do errors filtr dokładnej ścieżki źródłowej i przetestuj grupy występujące w kilku plikach.
+- [ ] 99. Dodaj do history filtr czasu importu i przetestuj granice oraz starsze wpisy bez daty.
+- [ ] 100. Dodaj eksport historii importów do CSV i sprawdź cytowanie ścieżek oraz pusty wynik.
