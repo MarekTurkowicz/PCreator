@@ -1,5 +1,6 @@
 """CLI exception ranking for ingested CLEF events."""
 
+import json
 import re
 
 import pytest
@@ -156,3 +157,39 @@ def test_errors_counts_occurrences_only_in_selected_period(tmp_path):
     assert result.exit_code == 0, result.output
     assert result.output == "No exceptions.\n"
     assert runner.invoke(app, [*args, "0"]).exit_code == 2
+
+
+def test_errors_json_preserves_multiline_message_and_original_example(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    example = 'App.Error: Błąd 42\r\nOpis "A"\r\n   at App.Run()'
+    (logs / "errors.clef").write_text(
+        json.dumps({"@x": example, "@t": "2026-01-01T01:00:00Z"}) + "\n"
+        + json.dumps({"@x": example.replace("42", "99"), "@t": "2026-01-01T02:00:00Z"})
+        + '\n{"@x":"Other.Error: Other"}\n',
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    out = tmp_path / "errors.json"
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(logs), str(database)]).exit_code == 0
+    args = ["errors", str(database), "--out", str(out)]
+
+    result = runner.invoke(app, [*args, "--limit", "1"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output == ""
+    assert json.loads(out.read_text(encoding="utf-8")) == [
+        {
+            "exception_type": "App.Error",
+            "message": 'Błąd <number>\nOpis "A"',
+            "count": 2,
+            "first_seen": "2026-01-01T01:00:00+00:00",
+            "last_seen": "2026-01-01T02:00:00+00:00",
+            "example": example,
+        }
+    ]
+
+    result = runner.invoke(app, [*args, "--min-occurrences", "3"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(out.read_text(encoding="utf-8")) == []
