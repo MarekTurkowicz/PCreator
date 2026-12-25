@@ -95,7 +95,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 89. Dodaj do errors próg minimalnej liczby wystąpień grupy i przetestuj go w wybranym okresie.
 - [x] 90. Dodaj eksport grup wyjątków z errors do JSON i sprawdź zachowanie wielowierszowych komunikatów.
 - [x] 91. Dodaj do trace opcję --show-source i sprawdź ścieżkę, numer linii oraz brak danych źródłowych.
-- [ ] 92. Dodaj do trace filtr przedziału czasu i przetestuj granice oraz zdarzenia bez daty.
+- [x] 92. Dodaj do trace filtr przedziału czasu i przetestuj granice oraz zdarzenia bez daty.
 - [ ] 93. Dodaj do trace filtr minimalnego poziomu i sprawdź łączenie z okresem i identyfikatorem korelacji.
 - [ ] 94. Pozwól eksportować przebieg trace do CLEF i przetestuj kolejność oraz zachowanie kontekstu.
 - [ ] 95. Dodaj do trace opcję pokazania czasu od początku żądania i sprawdź remisy oraz brak dat.

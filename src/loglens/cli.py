@@ -583,6 +583,14 @@ def trace(
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
     correlation_id: Annotated[str, typer.Argument(help="Request CorrelationId.")],
+    start: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 start."),
+    ] = None,
+    end: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
+    ] = None,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
@@ -594,7 +602,11 @@ def trace(
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            events = find_events_by_correlation_id(connection, correlation_id)
+            events = find_events_by_correlation_id(
+                connection, correlation_id, start=start, end=end
+            )
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read trace: {error}", err=True)
         raise typer.Exit(code=1) from error
