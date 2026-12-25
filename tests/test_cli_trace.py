@@ -127,3 +127,39 @@ def test_trace_rejects_reversed_time_range(tmp_path):
 
     assert result.exit_code == 2
     assert "start must be before or equal to end" in result.output
+
+
+def test_trace_combines_min_level_with_time_range_and_correlation_id(tmp_path):
+    database = tmp_path / "events.duckdb"
+    events = [
+        LogEvent(
+            timestamp=datetime(2026, 1, day, tzinfo=UTC),
+            level=level,
+            message=message,
+            properties={"CorrelationId": request},
+        )
+        for day, level, request, message in [
+            (1, "Error", "42", "before"),
+            (2, "Warning", "42", "threshold"),
+            (2, "Information", "42", "below"),
+            (3, "Fatal", "420", "other"),
+            (3, "Error", "42", "above"),
+            (4, "Fatal", "42", "after"),
+        ]
+    ]
+    with open_database(database) as connection:
+        insert_events(connection, events)
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "trace", str(database), "42",
+            "--start", "2026-01-02", "--end", "2026-01-03",
+            "--min-level", "warning",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert [row.split("\t")[-1] for row in result.output.splitlines()[1:]] == [
+        "threshold", "above"
+    ]

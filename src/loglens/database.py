@@ -446,10 +446,11 @@ def find_events_by_correlation_id(
     *,
     start: datetime | None = None,
     end: datetime | None = None,
+    min_level: str | None = None,
 ) -> list[LogEvent]:
     """Find events with an exact string match on the CLEF CorrelationId property.
 
-    Return events in chronological order within inclusive bounds.
+    Return events in chronological order within inclusive time and severity bounds.
     Include undated events last only when both bounds are omitted.
     """
     if not isinstance(correlation_id, str):
@@ -458,6 +459,7 @@ def find_events_by_correlation_id(
         connection,
         start=start,
         end=end,
+        min_level=min_level,
         context_key="CorrelationId",
         context_value=correlation_id,
     )

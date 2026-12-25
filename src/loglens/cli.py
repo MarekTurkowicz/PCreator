@@ -591,6 +591,9 @@ def trace(
         datetime | None,
         typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
     ] = None,
+    min_level: Annotated[
+        str | None, typer.Option(help="Minimum Serilog level, e.g. Warning.")
+    ] = None,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
@@ -603,7 +606,7 @@ def trace(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             events = find_events_by_correlation_id(
-                connection, correlation_id, start=start, end=end
+                connection, correlation_id, start=start, end=end, min_level=min_level
             )
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
