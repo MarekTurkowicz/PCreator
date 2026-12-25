@@ -597,11 +597,16 @@ def trace(
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
+    out: Annotated[
+        Path | None, typer.Option(help="Write matching events to a CLEF file.")
+    ] = None,
 ) -> None:
     """Show events for one request in chronological order."""
     import duckdb
 
     from loglens.database import find_events_by_correlation_id
+
+    _validate_event_output(database, out)
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
@@ -614,7 +619,7 @@ def trace(
         typer.echo(f"Cannot read trace: {error}", err=True)
         raise typer.Exit(code=1) from error
 
-    _show_events(events, show_source=show_source)
+    _output_events(events, out, show_source=show_source)
 
 
 @app.command()
@@ -672,10 +677,7 @@ def search(
     if count and out is not None:
         raise typer.BadParameter("--count and --out cannot be used together.")
 
-    if out is not None and out.resolve() == database.resolve():
-        raise typer.BadParameter(
-                    "Cannot overwrite the database.", param_hint="--out"
-                )
+    _validate_event_output(database, out)
 
     if (context_key is None) != (context_value is None):
         raise typer.BadParameter(
@@ -718,6 +720,17 @@ def search(
         typer.echo(events)
         return
 
+    _output_events(events, out, show_source=show_source)
+
+
+def _validate_event_output(database: Path, out: Path | None) -> None:
+    if out is not None and out.resolve() == database.resolve():
+        raise typer.BadParameter("Cannot overwrite the database.", param_hint="--out")
+
+
+def _output_events(
+    events: list[LogEvent], out: Path | None, *, show_source: bool
+) -> None:
     if out is None:
         _show_events(events, show_source=show_source)
         return
