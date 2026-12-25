@@ -1,5 +1,7 @@
 """CLI request traces for ingested CLEF events."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 pytest.importorskip("duckdb")
@@ -75,3 +77,53 @@ def test_trace_shows_source_and_marks_missing_fields(tmp_path):
         "-\tInformation\tStart\tapp.clef\t7",
         "-\tInformation\tEnd\t-\t-",
     ]
+
+
+@pytest.mark.parametrize(
+    ("bounds", "expected"),
+    [
+        (["--start", "2026-01-01T01:00:01+01:00"], ["1", "2", "3"]),
+        (["--end", "2026-01-01T00:00:02Z"], ["0", "1", "2"]),
+        (
+            ["--start", "2026-01-01T00:00:01Z", "--end", "2026-01-01T00:00:02Z"],
+            ["1", "2"],
+        ),
+    ],
+)
+def test_trace_includes_time_bounds_and_skips_undated_events(
+    tmp_path, bounds, expected
+):
+    database = tmp_path / "events.duckdb"
+    context = {"CorrelationId": "42"}
+    events = [
+        LogEvent(
+            timestamp=datetime(2026, 1, 1, 0, 0, second, tzinfo=UTC),
+            message=str(second),
+            properties=context,
+        )
+        for second in reversed(range(4))
+    ]
+    events.append(LogEvent(message="Undated", properties=context))
+    events.append(
+        LogEvent(timestamp=events[1].timestamp, properties={"CorrelationId": "420"})
+    )
+    with open_database(database) as connection:
+        insert_events(connection, events)
+
+    result = CliRunner().invoke(app, ["trace", str(database), "42", *bounds])
+
+    assert result.exit_code == 0, result.output
+    assert [row.split("\t")[-1] for row in result.output.splitlines()[1:]] == expected
+
+
+def test_trace_rejects_reversed_time_range(tmp_path):
+    database = tmp_path / "events.duckdb"
+    open_database(database).close()
+
+    result = CliRunner().invoke(
+        app,
+        ["trace", str(database), "42", "--start", "2026-01-02", "--end", "2026-01-01"],
+    )
+
+    assert result.exit_code == 2
+    assert "start must be before or equal to end" in result.output
