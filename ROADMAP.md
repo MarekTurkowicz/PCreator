@@ -97,7 +97,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 91. Dodaj do trace opcję --show-source i sprawdź ścieżkę, numer linii oraz brak danych źródłowych.
 - [x] 92. Dodaj do trace filtr przedziału czasu i przetestuj granice oraz zdarzenia bez daty.
 - [x] 93. Dodaj do trace filtr minimalnego poziomu i sprawdź łączenie z okresem i identyfikatorem korelacji.
-- [ ] 94. Pozwól eksportować przebieg trace do CLEF i przetestuj kolejność oraz zachowanie kontekstu.
+- [x] 94. Pozwól eksportować przebieg trace do CLEF i przetestuj kolejność oraz zachowanie kontekstu.
 - [ ] 95. Dodaj do trace opcję pokazania czasu od początku żądania i sprawdź remisy oraz brak dat.
 - [ ] 96. Dodaj do search opcję pokazania identyfikatora korelacji i przetestuj zdarzenia bez identyfikatora.
 - [ ] 97. Dodaj do search wyszukiwanie także w treści wyjątku i sprawdź brak podwójnego liczenia dopasowań.

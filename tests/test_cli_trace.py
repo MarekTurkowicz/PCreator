@@ -1,5 +1,6 @@
 """CLI request traces for ingested CLEF events."""
 
+import json
 from datetime import UTC, datetime
 
 import pytest
@@ -163,3 +164,50 @@ def test_trace_combines_min_level_with_time_range_and_correlation_id(tmp_path):
     assert [row.split("\t")[-1] for row in result.output.splitlines()[1:]] == [
         "threshold", "above"
     ]
+
+
+def test_trace_exports_filtered_events_in_order_with_context(tmp_path):
+    from loglens.clef import parse_line
+
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    source = logs / "requests.clef"
+    lines = [
+        '{"@t":"2026-01-01T00:00:02Z","@l":"Error","@m":"Błąd","@x":"Exception",'
+        '"CorrelationId":"42","@@user":{"roles":["admin",null],"active":true}}',
+        '{"@l":"Error","CorrelationId":"420"}',
+        '{"@m":"Below threshold","CorrelationId":"42"}',
+        '{"@l":"Warning","@m":"Undated","CorrelationId":"42"}',
+        '{"@t":"2026-01-01T00:00:01Z","@l":"Warning","@mt":"Start {Id}",'
+        '"CorrelationId":"42","Id":7}',
+    ]
+    source.write_text("\n".join(lines), encoding="utf-8")
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    out = tmp_path / "trace.clef"
+    result = runner.invoke(
+        app, ["trace", str(database), "42", "--min-level", "Warning", "--out", str(out)]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert result.output == ""
+    exported = out.read_text(encoding="utf-8").splitlines()
+    assert list(map(parse_line, exported)) == [parse_line(lines[i]) for i in (4, 0, 3)]
+    assert [json.loads(line)["@loglens"] for line in exported] == [
+        {"source": str(source), "line_number": number} for number in (5, 1, 4)
+    ]
+
+
+def test_trace_export_rejects_database_as_destination(tmp_path):
+    database = tmp_path / "events.duckdb"
+    open_database(database).close()
+    original = database.read_bytes()
+    result = CliRunner().invoke(
+        app, ["trace", str(database), "42", "--out", str(database)]
+    )
+    assert result.exit_code == 2
+    assert "Cannot overwrite the database" in result.output
+    assert database.read_bytes() == original
