@@ -211,3 +211,46 @@ def test_trace_export_rejects_database_as_destination(tmp_path):
     assert result.exit_code == 2
     assert "Cannot overwrite the database" in result.output
     assert database.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ([], ["0.000", "125.500", "125.500", "-"]),
+        (["--min-level", "Warning"], ["125.500", "125.500", "-"]),
+        (["--start", "2026-01-01T00:00:00.1Z"], ["125.500", "125.500"]),
+        (["--min-level", "Error"], ["-"]),
+    ],
+)
+def test_trace_elapsed_uses_request_start_before_filters(tmp_path, options, expected):
+    database = tmp_path / "events.duckdb"
+    context = {"CorrelationId": "42"}
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    tied = start.replace(microsecond=125500)
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(
+                    timestamp=start.replace(year=2025),
+                    properties={"CorrelationId": "420"},
+                ),
+                LogEvent(
+                    timestamp=tied, level="Warning", message="A", properties=context
+                ),
+                LogEvent(timestamp=start, properties=context),
+                LogEvent(
+                    timestamp=tied, level="Warning", message="B", properties=context
+                ),
+                LogEvent(level="Error", properties=context),
+            ],
+        )
+
+    result = CliRunner().invoke(
+        app, ["trace", str(database), "42", "--show-elapsed", *options]
+    )
+
+    assert result.exit_code == 0, result.output
+    header, *rows = result.output.splitlines()
+    assert header == "Timestamp\tLevel\tMessage\tElapsedMs"
+    assert [row.split("\t")[-1] for row in rows] == expected

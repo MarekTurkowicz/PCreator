@@ -597,6 +597,13 @@ def trace(
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
+    show_elapsed: Annotated[
+        bool,
+        typer.Option(
+            "--show-elapsed",
+            help="Show ms since the request's first dated event (before filters).",
+        ),
+    ] = False,
     out: Annotated[
         Path | None, typer.Option(help="Write matching events to a CLEF file.")
     ] = None,
@@ -604,7 +611,7 @@ def trace(
     """Show events for one request in chronological order."""
     import duckdb
 
-    from loglens.database import find_events_by_correlation_id
+    from loglens.database import filter_events, find_events_by_correlation_id
 
     _validate_event_output(database, out)
 
@@ -613,12 +620,34 @@ def trace(
             events = find_events_by_correlation_id(
                 connection, correlation_id, start=start, end=end, min_level=min_level
             )
+            request_start = events[0].timestamp if events else None
+            if (
+                show_elapsed
+                and out is None
+                and request_start is not None
+                and (start is not None or min_level is not None)
+            ):
+                first = filter_events(
+                    connection,
+                    context_key="CorrelationId",
+                    context_value=correlation_id,
+                    limit=1,
+                )
+                request_start = first[0].timestamp
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read trace: {error}", err=True)
         raise typer.Exit(code=1) from error
 
+    if show_elapsed and out is None:
+        _show_events(
+            events,
+            show_source=show_source,
+            show_elapsed=True,
+            request_start=request_start,
+        )
+        return
     _output_events(events, out, show_source=show_source)
 
 
@@ -744,7 +773,13 @@ def _output_events(
         raise typer.Exit(code=1) from error
 
 
-def _show_events(events: list[LogEvent], *, show_source: bool = False) -> None:
+def _show_events(
+    events: list[LogEvent],
+    *,
+    show_source: bool = False,
+    show_elapsed: bool = False,
+    request_start: datetime | None = None,
+) -> None:
     if not events:
         typer.echo("No matching events.")
         return
@@ -752,6 +787,8 @@ def _show_events(events: list[LogEvent], *, show_source: bool = False) -> None:
     header = "Timestamp\tLevel\tMessage"
     if show_source:
         header += "\tSource\tLine"
+    if show_elapsed:
+        header += "\tElapsedMs"
     typer.echo(header)
     for event in events:
         timestamp = event.timestamp.isoformat() if event.timestamp is not None else "-"
@@ -760,6 +797,12 @@ def _show_events(events: list[LogEvent], *, show_source: bool = False) -> None:
         if show_source:
             line = event.line_number if event.line_number is not None else "-"
             row += f"\t{event.source or '-'}\t{line}"
+        if show_elapsed:
+            elapsed = "-"
+            if event.timestamp is not None and request_start is not None:
+                delta = event.timestamp - request_start
+                elapsed = f"{delta / timedelta(milliseconds=1):.3f}"
+            row += f"\t{elapsed}"
         typer.echo(row)
 
 
