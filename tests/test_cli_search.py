@@ -325,3 +325,30 @@ def test_search_shows_optional_correlation_id(tmp_path, properties, expected):
         "Timestamp\tLevel\tMessage\tCorrelationId",
         f"-\tInformation\tFound\t{expected}",
     ]
+
+
+def test_search_matches_exception_and_counts_each_event_once(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    events = [
+        {"@m": "Failed", "@x": "Exception\n  at Worker.Run()"},
+        {"@m": "Worker stopped", "@x": "Worker failed in Worker.Run()"},
+        {"@m": "Retry", "@x": "worker unavailable"},
+    ]
+    (logs / "errors.clef").write_text(
+        "".join(json.dumps(event) + "\n" for event in events), encoding="utf-8"
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    args = ["search", str(database), "Worker"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    messages = [row.split("\t")[-1] for row in result.output.splitlines()[1:]]
+    assert sorted(messages) == ["Failed", "Worker stopped"]
+
+    count = runner.invoke(app, [*args, "--ignore-case", "--count"])
+    assert count.exit_code == 0, count.output
+    assert count.output == "3\n"

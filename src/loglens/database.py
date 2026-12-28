@@ -359,9 +359,9 @@ def filter_events(
     Its JSON value must equal context_value, including its type. A missing
     property never matches, even when the expected value is None (JSON null).
     None as context_key disables this filter; context_value is then ignored.
-    message_contains matches a literal fragment of the rendered
+    message_contains matches a literal fragment of the exception or rendered
     message, falling back to the template when the message is absent.
-    Set ignore_case to compare lowercase message text and fragment.
+    Set ignore_case to compare lowercase text and fragment.
     Set source to match the exact path recorded during ingestion.
     Set count_only to count all matching events before applying the limit.
     A positive limit caps the number of matches; None leaves it unrestricted.
@@ -414,7 +414,8 @@ def filter_events(
         start, start, end, end,
         minimum_rank, minimum_rank,
         context_path, context_path, expected_json,
-        message_contains, ignore_case, message_contains, message_contains,
+        message_contains, ignore_case,
+        message_contains, message_contains, message_contains, message_contains,
         source, source,
     ]
     if count_only:

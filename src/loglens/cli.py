@@ -658,7 +658,7 @@ def search(
         typer.Argument(exists=True, dir_okay=False, readable=True),
     ],
     text: Annotated[
-        str, typer.Argument(help="Literal message text (case-sensitive by default).")
+        str, typer.Argument(help="Literal text (case-sensitive by default).")
     ],
     source: Annotated[
         str | None,
@@ -674,7 +674,7 @@ def search(
         bool, typer.Option("--show-correlation-id", help="Show request CorrelationId.")
     ] = False,
     ignore_case: Annotated[
-        bool, typer.Option("--ignore-case", help="Ignore case in message text.")
+        bool, typer.Option("--ignore-case", help="Ignore case when matching text.")
     ] = False,
     limit: Annotated[int, typer.Option(min=1, help="Maximum number of results.")] = 100,
     start: Annotated[
@@ -701,7 +701,7 @@ def search(
         Path | None, typer.Option(help="Write matching events to a CLEF file.")
     ] = None,
 ) -> None:
-    """Search log messages in chronological order."""
+    """Search log messages and exceptions in chronological order."""
     import duckdb
 
     from loglens.database import filter_events
