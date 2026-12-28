@@ -299,3 +299,29 @@ def test_search_count_rejects_clef_export(tmp_path):
     )
     assert result.exit_code == 2
     assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    ("properties", "expected"),
+    [({"CorrelationId": "r-42"}, "r-42"), ({}, "-"), ({"CorrelationId": None}, "-")],
+)
+def test_search_shows_optional_correlation_id(tmp_path, properties, expected):
+    from loglens.database import insert_events
+    from loglens.models import LogEvent
+
+    database = tmp_path / "events.duckdb"
+    with open_database(database) as connection:
+        insert_events(connection, [LogEvent(message="Found", properties=properties)])
+
+    args = ["search", str(database), "Found"]
+    runner = CliRunner()
+    default = runner.invoke(app, args)
+    assert default.exit_code == 0, default.output
+    assert default.output == "Timestamp\tLevel\tMessage\n-\tInformation\tFound\n"
+
+    result = runner.invoke(app, [*args, "--show-correlation-id"])
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == [
+        "Timestamp\tLevel\tMessage\tCorrelationId",
+        f"-\tInformation\tFound\t{expected}",
+    ]

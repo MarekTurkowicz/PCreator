@@ -670,6 +670,9 @@ def search(
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
+    show_correlation_id: Annotated[
+        bool, typer.Option("--show-correlation-id", help="Show request CorrelationId.")
+    ] = False,
     ignore_case: Annotated[
         bool, typer.Option("--ignore-case", help="Ignore case in message text.")
     ] = False,
@@ -749,7 +752,9 @@ def search(
         typer.echo(events)
         return
 
-    _output_events(events, out, show_source=show_source)
+    _output_events(
+        events, out, show_source=show_source, show_correlation_id=show_correlation_id
+    )
 
 
 def _validate_event_output(database: Path, out: Path | None) -> None:
@@ -758,10 +763,16 @@ def _validate_event_output(database: Path, out: Path | None) -> None:
 
 
 def _output_events(
-    events: list[LogEvent], out: Path | None, *, show_source: bool
+    events: list[LogEvent],
+    out: Path | None,
+    *,
+    show_source: bool,
+    show_correlation_id: bool = False,
 ) -> None:
     if out is None:
-        _show_events(events, show_source=show_source)
+        _show_events(
+            events, show_source=show_source, show_correlation_id=show_correlation_id
+        )
         return
 
     from loglens.report import write_report
@@ -777,6 +788,7 @@ def _show_events(
     events: list[LogEvent],
     *,
     show_source: bool = False,
+    show_correlation_id: bool = False,
     show_elapsed: bool = False,
     request_start: datetime | None = None,
 ) -> None:
@@ -787,6 +799,8 @@ def _show_events(
     header = "Timestamp\tLevel\tMessage"
     if show_source:
         header += "\tSource\tLine"
+    if show_correlation_id:
+        header += "\tCorrelationId"
     if show_elapsed:
         header += "\tElapsedMs"
     typer.echo(header)
@@ -797,6 +811,9 @@ def _show_events(
         if show_source:
             line = event.line_number if event.line_number is not None else "-"
             row += f"\t{event.source or '-'}\t{line}"
+        if show_correlation_id:
+            correlation_id = event.properties.get("CorrelationId")
+            row += f"\t{correlation_id if correlation_id is not None else '-'}"
         if show_elapsed:
             elapsed = "-"
             if event.timestamp is not None and request_start is not None:
