@@ -509,6 +509,10 @@ def errors(
     exception_type: Annotated[
         str | None, typer.Option("--type", help="Match the exact outer exception type.")
     ] = None,
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="Exact source path recorded at ingest.")
+    ] = None,
     start: Annotated[
         datetime | None,
         typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 start."),
@@ -530,7 +534,7 @@ def errors(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             groups = group_exceptions(
-                filter_events(connection, start=start, end=end),
+                filter_events(connection, start=start, end=end, source=source),
                 exception_type=exception_type,
             )
     except ValueError as error:
