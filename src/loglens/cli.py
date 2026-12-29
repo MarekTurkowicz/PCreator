@@ -95,11 +95,29 @@ def ingest(
     typer.echo(f"Inserted events: {inserted}")
 
 
+def _parse_timestamp(value: str) -> datetime:
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError as error:
+        raise typer.BadParameter("Expected an ISO 8601 date or timestamp.") from error
+    if timestamp.tzinfo is None:
+        return timestamp.replace(tzinfo=timezone.utc)
+    return timestamp
+
+
 @app.command()
 def history(
     database: Annotated[
         Path, typer.Argument(exists=True, dir_okay=False, readable=True)
     ],
+    start: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 import start."),
+    ] = None,
+    end: Annotated[
+        datetime | None,
+        typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 import end."),
+    ] = None,
     source: Annotated[
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest."),
@@ -112,7 +130,9 @@ def history(
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            rows = import_history(connection, source=source)
+            rows = import_history(connection, source=source, start=start, end=end)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read import history: {error}", err=True)
         raise typer.Exit(code=1) from error
@@ -124,16 +144,6 @@ def history(
         typer.echo(f"{when}\t{digest}\t{events}\t{path or '-'}")
     if not rows:
         typer.echo("No data.")
-
-
-def _parse_timestamp(value: str) -> datetime:
-    try:
-        timestamp = datetime.fromisoformat(value)
-    except ValueError as error:
-        raise typer.BadParameter("Expected an ISO 8601 date or timestamp.") from error
-    if timestamp.tzinfo is None:
-        return timestamp.replace(tzinfo=timezone.utc)
-    return timestamp
 
 
 @app.command()

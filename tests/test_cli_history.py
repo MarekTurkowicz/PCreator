@@ -22,13 +22,13 @@ def run_cli(command, *paths):
 def test_history_counts_each_import_once(tmp_path, filter_source):
     database = tmp_path / "logs.db"
     path = tmp_path / "app.clef"
-    path.write_bytes(b'{}\ninvalid\n{}\n')
+    path.write_bytes(b"{}\ninvalid\n{}\n")
     digest = sha256(path.read_bytes()).hexdigest()
     empty = tmp_path / "empty.clef"
     empty.touch()
     run_cli("ingest", tmp_path, database)
     run_cli("ingest", tmp_path, database)
-    path.write_bytes(b'{}\n')
+    path.write_bytes(b"{}\n")
     run_cli("ingest", tmp_path, database)
 
     path.unlink()
@@ -48,7 +48,7 @@ def test_history_counts_each_import_once(tmp_path, filter_source):
 def test_history_before_and_after_legacy_ingest(tmp_path):
     database = tmp_path / "logs.db"
     old = tmp_path / "old.clef"
-    old.write_bytes(b'{}\n')
+    old.write_bytes(b"{}\n")
     digest = sha256(old.read_bytes()).hexdigest()
     with duckdb.connect(str(database)) as connection:
         connection.execute("CREATE TABLE ingested_files (sha256 VARCHAR PRIMARY KEY)")
@@ -57,6 +57,7 @@ def test_history_before_and_after_legacy_ingest(tmp_path):
     legacy = f"-\t{digest}\t-\t-"
     assert run_cli("history", database).splitlines()[1:] == [legacy]
     assert "No data." in run_cli("history", database, "--source", old)
+    assert "No data." in run_cli("history", database, "--end", "2100-01-01")
     new = tmp_path / "new.clef"
     new.write_bytes(b'{"@m":"new"}\n')
     assert "Inserted events: 1" in run_cli("ingest", tmp_path, database)
@@ -64,6 +65,12 @@ def test_history_before_and_after_legacy_ingest(tmp_path):
     assert len(rows) == 3
     assert rows[1] == legacy
     assert rows[2].endswith(f"\t1\t{new}")
+    stamp = rows[2].split("\t")[0]
+    for option in ("--start", "--end"):
+        assert run_cli("history", database, option, stamp).splitlines() == [
+            rows[0],
+            rows[2],
+        ]
 
 
 def test_history_without_file_registry(tmp_path):
@@ -71,3 +78,36 @@ def test_history_without_file_registry(tmp_path):
     with duckdb.connect(str(database)):
         pass
     assert "No data." in run_cli("history", database)
+
+
+def test_history_import_time_bounds_and_source(tmp_path):
+    database = tmp_path / "logs.db"
+    with duckdb.connect(str(database)) as connection:
+        connection.execute("""
+            CREATE TABLE ingested_files (
+                sha256 VARCHAR, imported_at TIMESTAMPTZ, event_count INTEGER,
+                file_path VARCHAR
+            )
+        """)
+        connection.executemany(
+            "INSERT INTO ingested_files VALUES (?, ?, 1, ?)",
+            [
+                ("before", "2025-01-01 09:59:59+00", "app"),
+                ("first", "2025-01-01 10:00:00+00", "app"),
+                ("other", "2025-01-01 10:30:00+00", "other"),
+                ("last", "2025-01-01 11:00:00+00", "app"),
+                ("after", "2025-01-01 11:00:01+00", "app"),
+            ],
+        )
+    start = "2025-01-01T12:00:00+02:00"
+    end = "2025-01-01T11:00:00Z"
+    output = run_cli(
+        "history", database, "--start", start, "--end", end, "--source", "app"
+    )
+    assert [row.split("\t")[1] for row in output.splitlines()[1:]] == ["first", "last"]
+
+    result = runner.invoke(
+        app, ["history", str(database), "--start", end, "--end", start]
+    )
+    assert result.exit_code == 2
+    assert "start must be before or equal to end" in result.output
