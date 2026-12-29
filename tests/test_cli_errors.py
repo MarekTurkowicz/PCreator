@@ -193,3 +193,34 @@ def test_errors_json_preserves_multiline_message_and_original_example(tmp_path):
     result = runner.invoke(app, [*args, "--min-occurrences", "3"])
     assert result.exit_code == 0, result.output
     assert json.loads(out.read_text(encoding="utf-8")) == []
+
+
+def test_errors_filters_shared_groups_by_exact_source_before_counting(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    source = logs / "app.clef"
+    source.write_text(
+        '{"@x":"App.Error: Order 42"}\n'
+        '{"@x":"App.Error: Order 43"}\n'
+        '{"@x":"App.Timeout: Retry"}\n',
+        encoding="utf-8",
+    )
+    (logs / "other-app.clef").write_text(
+        '{"@x":"App.Error: Order 99"}\n{"@x":"App.Timeout: Retry"}\n',
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(logs), str(database)]).exit_code == 0
+    args = ["errors", str(database), "--source"]
+
+    result = runner.invoke(app, [*args, str(source), "--min-occurrences", "2"])
+
+    assert result.exit_code == 0, result.output
+    assert "Occurrences: 2" in result.output
+    assert "App.Error: Order <number>" in result.output
+    assert "App.Timeout" not in result.output
+
+    result = runner.invoke(app, [*args, source.name])
+    assert result.exit_code == 0, result.output
+    assert result.output == "No exceptions.\n"
