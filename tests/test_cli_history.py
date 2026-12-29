@@ -1,3 +1,4 @@
+import csv
 from hashlib import sha256
 
 import pytest
@@ -111,3 +112,41 @@ def test_history_import_time_bounds_and_source(tmp_path):
     )
     assert result.exit_code == 2
     assert "start must be before or equal to end" in result.output
+
+
+def test_history_csv_quotes_paths_and_keeps_header_for_empty_results(tmp_path):
+    database = tmp_path / "logs.db"
+    out = tmp_path / "history.csv"
+    source = 'logi/żądania, "api".clef'
+    with duckdb.connect(str(database)) as connection:
+        connection.execute("""
+            CREATE TABLE ingested_files (
+                sha256 VARCHAR, imported_at TIMESTAMPTZ, event_count INTEGER,
+                file_path VARCHAR
+            )
+        """)
+        connection.execute(
+            "INSERT INTO ingested_files VALUES ('abc', '2025-01-01 12:00:00+02', 0, ?)",
+            [source],
+        )
+
+    header = ["imported_at", "sha256", "event_count", "file_path"]
+    assert run_cli("history", database, "--out", out) == ""
+    with out.open(encoding="utf-8", newline="") as stream:
+        assert list(csv.reader(stream)) == [
+            header,
+            ["2025-01-01T10:00:00+00:00", "abc", "0", source],
+        ]
+
+    run_cli("history", database, "--source", "missing", "--out", out)
+    assert out.read_text(encoding="utf-8").splitlines() == [",".join(header)]
+
+
+def test_history_csv_protects_database(tmp_path):
+    database = tmp_path / "logs.db"
+    with duckdb.connect(str(database)):
+        pass
+    result = runner.invoke(app, ["history", str(database), "--out", str(database)])
+    assert result.exit_code == 2
+    assert "Cannot overwrite the database" in result.output
+    assert "No data." in run_cli("history", database)
