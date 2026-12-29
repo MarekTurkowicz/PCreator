@@ -103,4 +103,4 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 97. Dodaj do search wyszukiwanie także w treści wyjątku i sprawdź brak podwójnego liczenia dopasowań.
 - [x] 98. Dodaj do errors filtr dokładnej ścieżki źródłowej i przetestuj grupy występujące w kilku plikach.
 - [x] 99. Dodaj do history filtr czasu importu i przetestuj granice oraz starsze wpisy bez daty.
-- [ ] 100. Dodaj eksport historii importów do CSV i sprawdź cytowanie ścieżek oraz pusty wynik.
+- [x] 100. Dodaj eksport historii importów do CSV i sprawdź cytowanie ścieżek oraz pusty wynik.

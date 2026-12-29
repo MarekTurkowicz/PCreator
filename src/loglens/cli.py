@@ -122,8 +122,11 @@ def history(
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest."),
     ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="Write import history to a CSV file.")
+    ] = None,
 ) -> None:
-    """Show imported files and event counts. Dashes mark missing legacy data."""
+    """Show imported files and event counts. Missing data is blank in CSV."""
     import duckdb
 
     from loglens.database import import_history
@@ -136,6 +139,26 @@ def history(
     except (OSError, duckdb.Error) as error:
         typer.echo(f"Cannot read import history: {error}", err=True)
         raise typer.Exit(code=1) from error
+
+    if out is not None:
+        from loglens.report import write_report
+
+        try:
+            if out.exists() and out.samefile(database):
+                raise typer.BadParameter(
+                    "Cannot overwrite the database.", param_hint="--out"
+                )
+            buffer = StringIO(newline="")
+            writer = csv.writer(buffer)
+            writer.writerow(("imported_at", "sha256", "event_count", "file_path"))
+            for stamp, digest, count, path in rows:
+                when = stamp.astimezone(timezone.utc).isoformat() if stamp else ""
+                writer.writerow((when, digest, count, path))
+            write_report(out, buffer.getvalue())
+        except (OSError, ValueError) as error:
+            typer.echo(f"Cannot export import history: {error}", err=True)
+            raise typer.Exit(code=1) from error
+        return
 
     typer.echo("Imported (UTC)\tSHA-256\tEvents\tFile")
     for timestamp, digest, count, path in rows:
