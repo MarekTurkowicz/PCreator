@@ -104,3 +104,13 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 98. Dodaj do errors filtr dokładnej ścieżki źródłowej i przetestuj grupy występujące w kilku plikach.
 - [x] 99. Dodaj do history filtr czasu importu i przetestuj granice oraz starsze wpisy bez daty.
 - [x] 100. Dodaj eksport historii importów do CSV i sprawdź cytowanie ścieżek oraz pusty wynik.
+- [x] 101. Dodaj do trace opcję --count i sprawdź łączenie filtrów, pusty wynik oraz konflikt z --out.
+- [ ] 102. Dodaj do trace filtr ścieżki źródłowej i sprawdź czas od początku żądania obejmującego kilka plików.
+- [ ] 103. Dodaj do trace opcję --since i sprawdź granicę czasu oraz konflikt z --start.
+- [ ] 104. Pozwól pokazać treść wyjątku w tabelach trace i search i przetestuj wielowierszowe wartości.
+- [ ] 105. Dodaj do search filtr zdarzeń z wyjątkiem i sprawdź współdziałanie z liczeniem i eksportem.
+- [ ] 106. Dodaj do errors filtr identyfikatora korelacji i sprawdź liczności grup po filtracji.
+- [ ] 107. Pozwól pokazać identyfikator korelacji w slowest i sprawdź brak wartości w tabeli i CSV.
+- [ ] 108. Dodaj do slowest filtr klasy odpowiedzi HTTP i przetestuj granice klas oraz konflikt z --status.
+- [ ] 109. Dodaj do history filtr minimalnej liczby zaimportowanych zdarzeń i sprawdź wpisy bez liczności.
+- [ ] 110. Dodaj do history opcję pokazania ostatnich N importów i sprawdź remisy oraz kolejność w CSV.
