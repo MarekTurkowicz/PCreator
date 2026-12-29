@@ -634,6 +634,9 @@ def trace(
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
+    count: Annotated[
+        bool, typer.Option("--count", help="Print only the number of matching events.")
+    ] = False,
     show_elapsed: Annotated[
         bool,
         typer.Option(
@@ -648,15 +651,28 @@ def trace(
     """Show events for one request in chronological order."""
     import duckdb
 
-    from loglens.database import filter_events, find_events_by_correlation_id
+    from loglens.database import filter_events
+
+    if count and out is not None:
+        raise typer.BadParameter("--count and --out cannot be used together.")
 
     _validate_event_output(database, out)
 
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
-            events = find_events_by_correlation_id(
-                connection, correlation_id, start=start, end=end, min_level=min_level
+            events = filter_events(
+                connection,
+                context_key="CorrelationId",
+                context_value=correlation_id,
+                start=start,
+                end=end,
+                min_level=min_level,
+                count_only=count,
             )
+            if isinstance(events, int):
+                typer.echo(events)
+                return
+
             request_start = events[0].timestamp if events else None
             if (
                 show_elapsed

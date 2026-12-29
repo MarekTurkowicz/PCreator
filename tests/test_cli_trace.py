@@ -8,6 +8,7 @@ import pytest
 pytest.importorskip("duckdb")
 pytest.importorskip("typer")
 
+from rich.text import Text  # noqa: E402
 from typer.testing import CliRunner  # noqa: E402
 
 from loglens.cli import app  # noqa: E402
@@ -130,7 +131,8 @@ def test_trace_rejects_reversed_time_range(tmp_path):
     assert "start must be before or equal to end" in result.output
 
 
-def test_trace_combines_min_level_with_time_range_and_correlation_id(tmp_path):
+@pytest.fixture
+def trace_database(tmp_path):
     database = tmp_path / "events.duckdb"
     events = [
         LogEvent(
@@ -151,6 +153,11 @@ def test_trace_combines_min_level_with_time_range_and_correlation_id(tmp_path):
     with open_database(database) as connection:
         insert_events(connection, events)
 
+    return database
+
+
+def test_trace_combines_min_level_with_time_range_and_correlation_id(trace_database):
+    database = trace_database
     result = CliRunner().invoke(
         app,
         [
@@ -254,3 +261,31 @@ def test_trace_elapsed_uses_request_start_before_filters(tmp_path, options, expe
     header, *rows = result.output.splitlines()
     assert header == "Timestamp\tLevel\tMessage\tElapsedMs"
     assert [row.split("\t")[-1] for row in rows] == expected
+
+
+def test_trace_count_applies_all_filters(trace_database):
+    database = trace_database
+    args = [
+        "trace", str(database), "42", "--count",
+        "--start", "2026-01-02", "--end", "2026-01-03",
+        "--min-level", "Warning",
+    ]
+    runner = CliRunner()
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert result.output == "2\n"
+
+    empty = runner.invoke(app, ["trace", str(database), "missing", "--count"])
+    assert empty.exit_code == 0, empty.output
+    assert empty.output == "0\n"
+
+
+def test_trace_count_rejects_export(tmp_path, trace_database):
+    database = trace_database
+    out = tmp_path / "trace.clef"
+    result = CliRunner().invoke(
+        app, ["trace", str(database), "42", "--count", "--out", str(out)]
+    )
+    assert result.exit_code == 2
+    assert "--count and --out" in Text.from_ansi(result.output).plain
+    assert not out.exists()
