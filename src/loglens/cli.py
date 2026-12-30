@@ -638,6 +638,9 @@ def trace(
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest.")
     ] = None,
+    show_exception: Annotated[
+        bool, typer.Option("--show-exception", help="Show exception text on one line.")
+    ] = False,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
@@ -706,11 +709,12 @@ def trace(
         _show_events(
             events,
             show_source=show_source,
+            show_exception=show_exception,
             show_elapsed=True,
             request_start=request_start,
         )
         return
-    _output_events(events, out, show_source=show_source)
+    _output_events(events, out, show_source=show_source, show_exception=show_exception)
 
 
 @app.command()
@@ -728,6 +732,9 @@ def search(
     ] = None,
     count: Annotated[
         bool, typer.Option("--count", help="Count all matches, ignoring --limit.")
+    ] = False,
+    show_exception: Annotated[
+        bool, typer.Option("--show-exception", help="Show exception text on one line.")
     ] = False,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
@@ -815,7 +822,11 @@ def search(
         return
 
     _output_events(
-        events, out, show_source=show_source, show_correlation_id=show_correlation_id
+        events,
+        out,
+        show_source=show_source,
+        show_exception=show_exception,
+        show_correlation_id=show_correlation_id,
     )
 
 
@@ -829,11 +840,15 @@ def _output_events(
     out: Path | None,
     *,
     show_source: bool,
+    show_exception: bool,
     show_correlation_id: bool = False,
 ) -> None:
     if out is None:
         _show_events(
-            events, show_source=show_source, show_correlation_id=show_correlation_id
+            events,
+            show_source=show_source,
+            show_exception=show_exception,
+            show_correlation_id=show_correlation_id,
         )
         return
 
@@ -850,6 +865,7 @@ def _show_events(
     events: list[LogEvent],
     *,
     show_source: bool = False,
+    show_exception: bool,
     show_correlation_id: bool = False,
     show_elapsed: bool = False,
     request_start: datetime | None = None,
@@ -865,6 +881,8 @@ def _show_events(
         header += "\tCorrelationId"
     if show_elapsed:
         header += "\tElapsedMs"
+    if show_exception:
+        header += "\tException"
     typer.echo(header)
     for event in events:
         timestamp = event.timestamp.isoformat() if event.timestamp is not None else "-"
@@ -882,6 +900,12 @@ def _show_events(
                 delta = event.timestamp - request_start
                 elapsed = f"{delta / timedelta(milliseconds=1):.3f}"
             row += f"\t{elapsed}"
+        if show_exception:
+            exception = event.exception or "-"
+            exception = (
+                exception.replace("\r", r"\r").replace("\n", r"\n").replace("\t", r"\t")
+            )
+            row += f"\t{exception}"
         typer.echo(row)
 
 
