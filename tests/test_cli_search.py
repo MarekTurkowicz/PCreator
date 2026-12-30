@@ -352,3 +352,39 @@ def test_search_matches_exception_and_counts_each_event_once(tmp_path):
     count = runner.invoke(app, [*args, "--ignore-case", "--count"])
     assert count.exit_code == 0, count.output
     assert count.output == "3\n"
+
+
+@pytest.mark.parametrize(
+    ("command", "options", "extra_header", "extra_value"),
+    [
+        ("search", ["--show-correlation-id"], "\tCorrelationId", "\treq"),
+        ("trace", [], "", ""),
+        ("trace", ["--show-elapsed"], "\tElapsedMs", "\t-"),
+    ],
+)
+def test_show_exception_keeps_one_row_per_event(
+    tmp_path, command, options, extra_header, extra_value
+):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    event = {"@m": "req", "CorrelationId": "req"}
+    error = {**event, "@x": "Błąd\r\n\tat Run()\nend"}
+    (logs / "events.clef").write_text(
+        json.dumps(error) + "\n" + json.dumps(event) + "\n", encoding="utf-8"
+    )
+    database = str(tmp_path / "events.duckdb")
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), database])
+    assert ingest.exit_code == 0, ingest.output
+
+    args = [command, database, "req", *options]
+    default = runner.invoke(app, args)
+    assert default.exit_code == 0, default.output
+    assert "Błąd" not in default.output
+
+    result = runner.invoke(app, [*args, "--show-exception"])
+    assert result.exit_code == 0, result.output
+    row = f"-\tInformation\treq{extra_value}\t"
+    header, *rows = result.output.splitlines()
+    assert header == f"Timestamp\tLevel\tMessage{extra_header}\tException"
+    assert sorted(rows) == [row + "-", row + r"Błąd\r\n\tat Run()\nend"]
