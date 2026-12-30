@@ -631,6 +631,10 @@ def trace(
     min_level: Annotated[
         str | None, typer.Option(help="Minimum Serilog level, e.g. Warning.")
     ] = None,
+    source: Annotated[
+        str | None,
+        typer.Option("--source", help="Exact source path recorded at ingest.")
+    ] = None,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
@@ -667,6 +671,7 @@ def trace(
                 start=start,
                 end=end,
                 min_level=min_level,
+                source=source,
                 count_only=count,
             )
             if isinstance(events, int):
@@ -678,7 +683,7 @@ def trace(
                 show_elapsed
                 and out is None
                 and request_start is not None
-                and (start is not None or min_level is not None)
+                and (start is not None or min_level is not None or source is not None)
             ):
                 first = filter_events(
                     connection,

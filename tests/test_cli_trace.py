@@ -223,6 +223,7 @@ def test_trace_export_rejects_database_as_destination(tmp_path):
 @pytest.mark.parametrize(
     ("options", "expected"),
     [
+        (["--source", "logs/b.clef"], ["125.500"]),
         ([], ["0.000", "125.500", "125.500", "-"]),
         (["--min-level", "Warning"], ["125.500", "125.500", "-"]),
         (["--start", "2026-01-01T00:00:00.1Z"], ["125.500", "125.500"]),
@@ -245,9 +246,13 @@ def test_trace_elapsed_uses_request_start_before_filters(tmp_path, options, expe
                 LogEvent(
                     timestamp=tied, level="Warning", message="A", properties=context
                 ),
-                LogEvent(timestamp=start, properties=context),
+                LogEvent(timestamp=start, properties=context, source="other/b.clef"),
                 LogEvent(
-                    timestamp=tied, level="Warning", message="B", properties=context
+                    timestamp=tied,
+                    level="Warning",
+                    message="B",
+                    properties=context,
+                    source="logs/b.clef",
                 ),
                 LogEvent(level="Error", properties=context),
             ],
