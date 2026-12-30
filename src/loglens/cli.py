@@ -628,6 +628,9 @@ def trace(
         datetime | None,
         typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
     ] = None,
+    since: Annotated[
+        str | None, typer.Option(help="Relative start, e.g. 2h. Replaces --start.")
+    ] = None,
     min_level: Annotated[
         str | None, typer.Option(help="Minimum Serilog level, e.g. Warning.")
     ] = None,
@@ -670,6 +673,7 @@ def trace(
                 context_value=correlation_id,
                 start=start,
                 end=end,
+                since=since,
                 min_level=min_level,
                 source=source,
                 count_only=count,
@@ -683,7 +687,7 @@ def trace(
                 show_elapsed
                 and out is None
                 and request_start is not None
-                and (start is not None or min_level is not None or source is not None)
+                and any(v is not None for v in (start, since, min_level, source))
             ):
                 first = filter_events(
                     connection,

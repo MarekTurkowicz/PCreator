@@ -2,6 +2,7 @@
 
 import json
 from datetime import UTC, datetime
+from functools import partial
 
 import pytest
 
@@ -116,6 +117,56 @@ def test_trace_includes_time_bounds_and_skips_undated_events(
 
     assert result.exit_code == 0, result.output
     assert [row.split("\t")[-1] for row in result.output.splitlines()[1:]] == expected
+
+
+def test_trace_since_includes_boundary_and_preserves_elapsed(tmp_path, monkeypatch):
+    from loglens import database
+
+    now = datetime(2026, 1, 1, 2, tzinfo=UTC)
+    monkeypatch.setattr(
+        database, "filter_events", partial(database.filter_events, clock=lambda: now)
+    )
+    path = tmp_path / "events.duckdb"
+    context = {"CorrelationId": "42"}
+    with open_database(path) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(
+                    timestamp=now.replace(hour=0, minute=59, second=59),
+                    properties=context,
+                ),
+                LogEvent(
+                    timestamp=now.replace(hour=1),
+                    message="Boundary",
+                    properties=context,
+                ),
+                LogEvent(timestamp=now, message="Latest", properties=context),
+                LogEvent(properties=context),
+            ],
+        )
+
+    result = CliRunner().invoke(
+        app, ["trace", str(path), "42", "--since", "1h", "--show-elapsed"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert [row.split("\t")[-2:] for row in result.output.splitlines()[1:]] == [
+        ["Boundary", "1000.000"],
+        ["Latest", "3601000.000"],
+    ]
+
+
+def test_trace_rejects_since_with_start(tmp_path):
+    path = tmp_path / "events.duckdb"
+    open_database(path).close()
+
+    result = CliRunner().invoke(
+        app, ["trace", str(path), "42", "--since", "1h", "--start", "2026-01-01"]
+    )
+
+    assert result.exit_code == 2
+    assert "since and start cannot be used together" in result.output
 
 
 def test_trace_rejects_reversed_time_range(tmp_path):
