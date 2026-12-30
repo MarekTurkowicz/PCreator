@@ -105,7 +105,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 99. Dodaj do history filtr czasu importu i przetestuj granice oraz starsze wpisy bez daty.
 - [x] 100. Dodaj eksport historii importów do CSV i sprawdź cytowanie ścieżek oraz pusty wynik.
 - [x] 101. Dodaj do trace opcję --count i sprawdź łączenie filtrów, pusty wynik oraz konflikt z --out.
-- [ ] 102. Dodaj do trace filtr ścieżki źródłowej i sprawdź czas od początku żądania obejmującego kilka plików.
+- [x] 102. Dodaj do trace filtr ścieżki źródłowej i sprawdź czas od początku żądania obejmującego kilka plików.
 - [ ] 103. Dodaj do trace opcję --since i sprawdź granicę czasu oraz konflikt z --start.
 - [ ] 104. Pozwól pokazać treść wyjątku w tabelach trace i search i przetestuj wielowierszowe wartości.
 - [ ] 105. Dodaj do search filtr zdarzeń z wyjątkiem i sprawdź współdziałanie z liczeniem i eksportem.
