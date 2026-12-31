@@ -460,6 +460,9 @@ def slowest(
         datetime | None,
         typer.Option(parser=_parse_timestamp, help="Inclusive ISO 8601 end."),
     ] = None,
+    show_correlation_id: Annotated[
+        bool, typer.Option("--show-correlation-id", help="Show request CorrelationId.")
+    ] = False,
     show_source: Annotated[
         bool, typer.Option("--show-source", help="Show source path and line number.")
     ] = False,
@@ -478,6 +481,7 @@ def slowest(
                 connection,
                 limit=limit,
                 show_source=show_source,
+                show_correlation_id=show_correlation_id,
                 path=path,
                 method=method,
                 status=status,
@@ -502,12 +506,14 @@ def slowest(
             buffer = StringIO(newline="")
             writer = csv.writer(buffer)
             header = ["timestamp", "endpoint", "elapsed_ms"]
+            if show_correlation_id:
+                header.append("correlation_id")
             if show_source:
                 header.extend(["source", "line_number"])
             writer.writerow(header)
-            for stamp, endpoint, elapsed, *location in rows:
+            for stamp, endpoint, elapsed, *extra in rows:
                 timestamp = stamp.astimezone(timezone.utc).isoformat() if stamp else ""
-                writer.writerow((timestamp, endpoint, elapsed, *location))
+                writer.writerow((timestamp, endpoint, elapsed, *extra))
             write_report(out, buffer.getvalue())
         except (OSError, ValueError) as error:
             typer.echo(f"Cannot export HTTP requests: {error}", err=True)
@@ -518,13 +524,18 @@ def slowest(
         typer.echo("No timed HTTP requests.")
         return
 
-    suffix = "\tSource\tLine" if show_source else ""
+    suffix = "\tCorrelationId" if show_correlation_id else ""
+    if show_source:
+        suffix += "\tSource\tLine"
     typer.echo(f"Timestamp\tEndpoint\tElapsed (ms){suffix}")
-    for stamp, endpoint, elapsed, *location in rows:
+    for stamp, endpoint, elapsed, *extra in rows:
         timestamp = stamp.astimezone(timezone.utc).isoformat() if stamp else "-"
         row = f"{timestamp}\t{endpoint}\t{elapsed}"
+        if show_correlation_id:
+            correlation_id, *extra = extra
+            row += f"\t{correlation_id if correlation_id is not None else '-'}"
         if show_source:
-            source, line = location
+            source, line = extra
             row += f"\t{source or '-'}\t{line if line is not None else '-'}"
         typer.echo(row)
 
