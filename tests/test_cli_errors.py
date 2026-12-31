@@ -224,3 +224,31 @@ def test_errors_filters_shared_groups_by_exact_source_before_counting(tmp_path):
     result = runner.invoke(app, [*args, source.name])
     assert result.exit_code == 0, result.output
     assert result.output == "No exceptions.\n"
+
+
+def test_errors_counts_only_matching_correlation_id_before_min_occurrences(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "errors.clef").write_text(
+        '{"CorrelationId":"req","@x":"App.Error: Order 1"}\n'
+        '{"CorrelationId":"req","@x":"App.Error: Order 2"}\n'
+        '{"CorrelationId":"req2","@x":"App.Error: Order 3"}\n'
+        '{"@x":"App.Error: Order 4"}\n'
+        '{"CorrelationId":"req","@x":"App.Timeout: Late"}\n'
+        '{"CorrelationId":"REQ","@x":"App.Timeout: Late"}\n',
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    assert runner.invoke(app, ["ingest", str(logs), str(database)]).exit_code == 0
+
+    args = ["errors", str(database), "--correlation-id", "req"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert "App.Error: Order <number>\nOccurrences: 2\n" in result.output
+    assert "App.Timeout: Late\nOccurrences: 1\n" in result.output
+
+    result = runner.invoke(app, [*args, "--min-occurrences", "2"])
+    assert result.exit_code == 0, result.output
+    assert "App.Error: Order <number>\nOccurrences: 2\n" in result.output
+    assert "App.Timeout" not in result.output
