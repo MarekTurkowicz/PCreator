@@ -297,3 +297,55 @@ def test_slowest_show_source_in_table_and_csv(tmp_path):
         ',? /known,2.0,"logs/a,b.clef",7',
         ",? /unknown,1.0,,",
     ]
+
+
+@pytest.mark.parametrize("show_source", [False, True])
+def test_slowest_correlation_id_in_table_and_csv(tmp_path, show_source):
+    database = tmp_path / "requests.db"
+    out = tmp_path / "requests.csv"
+    with open_database(database) as connection:
+        insert_events(
+            connection,
+            [
+                LogEvent(
+                    properties={
+                        "RequestPath": "/a",
+                        "Elapsed": 3,
+                        "CorrelationId": "id,1",
+                    },
+                    source="a.clef",
+                    line_number=7,
+                ),
+                LogEvent(
+                    properties={
+                        "RequestPath": "/b",
+                        "Elapsed": 2,
+                        "CorrelationId": None,
+                    }
+                ),
+                LogEvent(properties={"RequestPath": "/c", "Elapsed": 1}),
+            ],
+        )
+
+    args = ["slowest", str(database), "--show-correlation-id"]
+    if show_source:
+        args.append("--show-source")
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0
+    assert result.stdout.splitlines() == [
+        "Timestamp\tEndpoint\tElapsed (ms)\tCorrelationId"
+        + ("\tSource\tLine" if show_source else ""),
+        "-\t? /a\t3.0\tid,1" + ("\ta.clef\t7" if show_source else ""),
+        "-\t? /b\t2.0\t-" + ("\t-\t-" if show_source else ""),
+        "-\t? /c\t1.0\t-" + ("\t-\t-" if show_source else ""),
+    ]
+
+    result = CliRunner().invoke(app, [*args, "--out", str(out)])
+    assert result.exit_code == 0
+    assert out.read_text(encoding="utf-8").splitlines() == [
+        "timestamp,endpoint,elapsed_ms,correlation_id"
+        + (",source,line_number" if show_source else ""),
+        ',? /a,3.0,"id,1"' + (",a.clef,7" if show_source else ""),
+        ",? /b,2.0," + (",," if show_source else ""),
+        ",? /c,1.0," + (",," if show_source else ""),
+    ]

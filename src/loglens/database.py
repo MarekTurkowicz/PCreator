@@ -166,8 +166,12 @@ def slowest_requests(
     start: datetime | None = None,
     end: datetime | None = None,
     show_source: bool = False,
-) -> list[tuple[datetime | None, str, float]] | list[
-    tuple[datetime | None, str, float, str | None, int | None]
+    show_correlation_id: bool = False,
+) -> list[
+    tuple[datetime | None, str, float]
+    | tuple[datetime | None, str, float, str | None]
+    | tuple[datetime | None, str, float, str | None, int | None]
+    | tuple[datetime | None, str, float, str | None, str | None, int | None]
 ]:
     """Rank timed requests by duration in ms, breaking ties by time then endpoint."""
     if status is not None and (not isinstance(status, int) or not 100 <= status <= 599):
@@ -176,9 +180,14 @@ def slowest_requests(
         raise ValueError("Expected a finite, non-negative duration.")
     start, end = _time_bounds(start, end)
     query = _request_query("slowest_requests.sql")
-    params = [True, path, method, status, status, start, start, end, end, min_ms, limit]
+    params = [True, path, method, status, status, start, start, end, end]
+    params.extend([show_correlation_id, min_ms, limit])
     rows = connection.execute(query, params).fetchall()
-    return rows if show_source else [row[:3] for row in rows]
+    if show_correlation_id:
+        return rows if show_source else [row[:4] for row in rows]
+    if show_source:
+        return [row[:3] + row[4:] for row in rows]
+    return [row[:3] for row in rows]
 
 
 def response_time_percentiles_by_endpoint(
