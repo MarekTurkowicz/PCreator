@@ -542,6 +542,9 @@ def errors(
     exception_type: Annotated[
         str | None, typer.Option("--type", help="Match the exact outer exception type.")
     ] = None,
+    correlation_id: Annotated[
+        str | None, typer.Option(help="Match the exact request CorrelationId.")
+    ] = None,
     source: Annotated[
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest.")
@@ -567,7 +570,14 @@ def errors(
     try:
         with duckdb.connect(str(database), read_only=True) as connection:
             groups = group_exceptions(
-                filter_events(connection, start=start, end=end, source=source),
+                filter_events(
+                    connection,
+                    start=start,
+                    end=end,
+                    source=source,
+                    context_key="CorrelationId" if correlation_id is not None else None,
+                    context_value=correlation_id,
+                ),
                 exception_type=exception_type,
             )
     except ValueError as error:
