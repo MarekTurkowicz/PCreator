@@ -340,6 +340,7 @@ def filter_events(
     context_value: object = None,
     message_contains: str | None = None,
     ignore_case: bool = False,
+    has_exception: bool = False,
     source: str | None = None,
     limit: int | None = None,
     count_only: bool = False,
@@ -361,6 +362,7 @@ def filter_events(
     None as context_key disables this filter; context_value is then ignored.
     message_contains matches a literal fragment of the exception or rendered
     message, falling back to the template when the message is absent.
+    Set has_exception to require non-empty exception text.
     Set ignore_case to compare lowercase text and fragment.
     Set source to match the exact path recorded during ingestion.
     Set count_only to count all matching events before applying the limit.
@@ -416,7 +418,7 @@ def filter_events(
         context_path, context_path, expected_json,
         message_contains, ignore_case,
         message_contains, message_contains, message_contains, message_contains,
-        source, source,
+        has_exception, source, source,
     ]
     if count_only:
         count_query = files("loglens").joinpath("sql/count_filtered_events.sql")

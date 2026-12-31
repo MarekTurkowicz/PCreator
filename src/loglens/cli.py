@@ -726,6 +726,9 @@ def search(
     text: Annotated[
         str, typer.Argument(help="Literal text (case-sensitive by default).")
     ],
+    has_exception: Annotated[
+        bool, typer.Option("--has-exception", help="Require non-empty exception text.")
+    ] = False,
     source: Annotated[
         str | None,
         typer.Option("--source", help="Exact source path recorded at ingest.")
@@ -806,6 +809,7 @@ def search(
                 context_key=context_key,
                 context_value=value,
                 message_contains=text,
+                has_exception=has_exception,
                 ignore_case=ignore_case,
                 source=source,
                 limit=limit,
