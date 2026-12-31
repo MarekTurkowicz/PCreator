@@ -108,7 +108,7 @@ CLEF i nigdy nie wymagają uruchamiania .NET.
 - [x] 102. Dodaj do trace filtr ścieżki źródłowej i sprawdź czas od początku żądania obejmującego kilka plików.
 - [x] 103. Dodaj do trace opcję --since i sprawdź granicę czasu oraz konflikt z --start.
 - [x] 104. Pozwól pokazać treść wyjątku w tabelach trace i search i przetestuj wielowierszowe wartości.
-- [ ] 105. Dodaj do search filtr zdarzeń z wyjątkiem i sprawdź współdziałanie z liczeniem i eksportem.
+- [x] 105. Dodaj do search filtr zdarzeń z wyjątkiem i sprawdź współdziałanie z liczeniem i eksportem.
 - [ ] 106. Dodaj do errors filtr identyfikatora korelacji i sprawdź liczności grup po filtracji.
 - [ ] 107. Pozwól pokazać identyfikator korelacji w slowest i sprawdź brak wartości w tabeli i CSV.
 - [ ] 108. Dodaj do slowest filtr klasy odpowiedzi HTTP i przetestuj granice klas oraz konflikt z --status.

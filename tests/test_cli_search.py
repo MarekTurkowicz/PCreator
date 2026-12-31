@@ -388,3 +388,38 @@ def test_show_exception_keeps_one_row_per_event(
     header, *rows = result.output.splitlines()
     assert header == f"Timestamp\tLevel\tMessage{extra_header}\tException"
     assert sorted(rows) == [row + "-", row + r"Błąd\r\n\tat Run()\nend"]
+
+
+def test_search_has_exception_filters_before_count_and_export_limit(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    events = [
+        {"@m": "Worker started"},
+        {"@m": "Worker waiting", "@x": ""},
+        {"@m": "Other", "@x": "Timeout"},
+        {"@m": "Worker stopped", "@x": "Timeout"},
+        {"@m": "Retry", "@x": "Worker failed"},
+    ]
+    (logs / "events.clef").write_text(
+        "".join(
+            json.dumps({"@t": f"2026-01-01T00:00:0{i}Z", **event}) + "\n"
+            for i, event in enumerate(events)
+        ),
+        encoding="utf-8",
+    )
+    database = tmp_path / "events.duckdb"
+    runner = CliRunner()
+    ingest = runner.invoke(app, ["ingest", str(logs), str(database)])
+    assert ingest.exit_code == 0, ingest.output
+
+    args = ["search", str(database), "Worker", "--has-exception", "--limit", "1"]
+    count = runner.invoke(app, [*args, "--count"])
+    assert count.exit_code == 0, count.output
+    assert count.output == "2\n"
+
+    out = tmp_path / "matches.clef"
+    result = runner.invoke(app, [*args, "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    exported = json.loads(out.read_text(encoding="utf-8"))
+    assert exported["@m"] == "Worker stopped"
+    assert exported["@x"] == "Timeout"
